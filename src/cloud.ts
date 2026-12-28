@@ -26,8 +26,21 @@ export const resetPassword = (email: string) => sendPasswordResetEmail(auth, ema
 
 const list = (uid: string) => collection(db, 'users', uid, 'applications')
 
-export const watchApplications = (uid: string, next: (a: Application[]) => void, fail: () => void) =>
-  onSnapshot(list(uid), (s) => next(s.docs.map((d) => normalize(d.data(), d.id))), fail)
+/** `apps` is null when only the sync status changed. */
+export function watchApplications(
+  uid: string,
+  next: (apps: Application[] | null, status: { pending: boolean; fromCache: boolean; empty: boolean }) => void,
+  fail: (code: string) => void,
+) {
+  let first = true
+  return onSnapshot(list(uid), { includeMetadataChanges: true }, (s) => {
+    const changed = first || s.docChanges().length > 0
+    first = false
+    next(changed ? s.docs.map((d) => normalize(d.data(), d.id)) : null, {
+      pending: s.metadata.hasPendingWrites, fromCache: s.metadata.fromCache, empty: s.empty,
+    })
+  }, (e) => fail(e.code))
+}
 
 const chunks = <T,>(all: T[], n = 400) => Array.from({ length: Math.ceil(all.length / n) }, (_, i) => all.slice(i * n, i * n + n))
 

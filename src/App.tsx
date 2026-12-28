@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { User } from 'firebase/auth'
 import { Board } from './components/Board'
 import { Calendar } from './components/Calendar'
-import { Detail } from './components/Detail'
+import { Detail, TypingContext } from './components/Detail'
 import { Insights } from './components/Insights'
 import { Table } from './components/Table'
 import { Icon, Logo, Menu, Monogram } from './components/ui'
@@ -10,11 +10,15 @@ import { APP_NAME } from './config'
 import { fromCsv, toCsv } from './csv'
 import { moveTo, needsFollowUp, newApplication, relativeDay, today, TYPES, type Application, type Status } from './model'
 import { isSample, samples } from './samples'
-import { clearLocal, readLocal, type Store } from './store'
+import { clearLocal, readLocal, type Store, type Sync } from './store'
 
 const VIEWS = [{ id: 'board', label: 'Board' }, { id: 'table', label: 'Table' }, { id: 'calendar', label: 'Calendar' }, { id: 'insights', label: 'Insights' }] as const
 type View = (typeof VIEWS)[number]['id']
 interface Toast { text: string; action?: { label: string; run: () => void } }
+const SYNC: Record<Sync, string> = {
+  saved: 'All saved', saving: 'Saving…', connecting: 'Connecting…',
+  offline: 'Offline', 'offline-saving': 'Offline. Will save when you reconnect',
+}
 const count = (n: number) => `${n} application${n === 1 ? '' : 's'}`
 
 export function App({ store, user, onSignIn }: { store: Store; user?: User; onSignIn?: () => void }) {
@@ -28,6 +32,7 @@ export function App({ store, user, onSignIn }: { store: Store; user?: User; onSi
   const added = useRef(new Set<string>())
   const [toast, setToast] = useState<Toast | null>(null)
   const [localCount, setLocalCount] = useState(() => (user ? readLocal().filter((a) => !isSample(a)).length : 0))
+  const [moving, setMoving] = useState(false)
   const [theme, setTheme] = useState(() => document.documentElement.dataset.theme ?? '')
   const search = useRef<HTMLInputElement>(null)
   const file = useRef<HTMLInputElement>(null)
@@ -40,8 +45,25 @@ export function App({ store, user, onSignIn }: { store: Store; user?: User; onSi
     return () => clearTimeout(t)
   }, [toast])
 
+  // The store only knows about changes it has been handed, so also count text still being typed and saves just started.
+  const [typing, setTyping] = useState(false)
+  const [saves, setSaves] = useState(0)
+  const sync: Sync | undefined = store.sync && (typing || saves > 0)
+    ? (store.sync.startsWith('offline') ? 'offline-saving' : 'saving') : store.sync
+  const unsaved = sync === 'saving' || sync === 'offline-saving'
+  useEffect(() => {
+    if (!unsaved) return
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault()
+    addEventListener('beforeunload', warn)
+    return () => removeEventListener('beforeunload', warn)
+  }, [unsaved])
+
   const attempt = useCallback((work: Promise<unknown>) => {
-    work.catch(() => setToast({ text: 'That change couldn’t be saved. Check your connection and storage, then try again.' }))
+    setSaves((n) => n + 1)
+    work.catch((e: { code?: string }) => setToast({
+      text: e?.code === 'permission-denied' ? 'The server refused that change, so it wasn’t saved.'
+        : 'That change couldn’t be saved. Check your connection and storage, then try again.',
+    })).finally(() => setSaves((n) => n - 1))
   }, [])
 
   const current = openId ? (apps.find((a) => a.id === openId) ?? (draft?.id === openId ? draft : null)) : null
@@ -123,12 +145,14 @@ export function App({ store, user, onSignIn }: { store: Store; user?: User; onSi
     else { delete document.documentElement.dataset.theme; localStorage.removeItem('jt.theme') }
   }
   async function moveLocal() {
+    setMoving(true)
     try {
       await store.add(readLocal().filter((a) => !isSample(a)))
       clearLocal()
       setLocalCount(0)
       setToast({ text: 'Moved to your account' })
     } catch { setToast({ text: 'Couldn’t move them yet. They’re still safe in this browser.' }) }
+    finally { setMoving(false) }
   }
   async function signOut() {
     try {
@@ -144,11 +168,12 @@ export function App({ store, user, onSignIn }: { store: Store; user?: User; onSi
     }
   }
 
+  const showSync = store.sync && store.state === 'ready'
   return (
     <>
     <div className="shell" inert={Boolean(current)}>
       <header className="top">
-        <div className="brand"><Logo size={38} /><h1>{APP_NAME}</h1></div>
+        <div className="brand"><Logo size={38} /><h1>{APP_NAME}</h1>{showSync && <span className="sync" data-sync={sync} role="status">{SYNC[sync!]}</span>}</div>
         <nav aria-label="Views">{VIEWS.map((v) => (
           <button key={v.id} aria-current={view === v.id ? 'page' : undefined} onClick={() => setView(v.id)}><Icon name={v.id} />{v.label}</button>))}</nav>
         <div className="tools">
@@ -170,7 +195,7 @@ export function App({ store, user, onSignIn }: { store: Store; user?: User; onSi
         </div>
       </header>
 
-      {localCount > 0 && <div className="notice">{count(localCount)} saved in this browser {localCount === 1 ? 'isn’t' : 'aren’t'} in your account yet.<button className="button small" onClick={moveLocal}>Move to my account</button></div>}
+      {localCount > 0 && <div className="notice">{count(localCount)} saved in this browser {localCount === 1 ? 'isn’t' : 'aren’t'} in your account yet.<button className="button small" disabled={moving} onClick={moveLocal}>{moving ? 'Moving…' : 'Move to my account'}</button></div>}
       {sampleIds.length > 0 && <div className="notice">You’re looking at made-up examples.<button className="button small" onClick={() => attempt(store.remove(sampleIds))}>Clear examples</button></div>}
 
       {(upcoming.length > 0 || quiet > 0) && (
@@ -183,6 +208,7 @@ export function App({ store, user, onSignIn }: { store: Store; user?: User; onSi
 
       <main data-view={view}>
         {store.state === 'loading' ? <p className="blank" role="status">Loading your applications…</p>
+          : store.state === 'refused' ? <p className="blank" role="alert">The server refused to open your applications. This is a problem with the site’s settings, not your connection.</p>
           : store.state === 'error' ? <p className="blank" role="alert">Your applications couldn’t be loaded. Check your connection and reload the page.</p>
           : !apps.length ? (
             <div className="empty">
@@ -198,7 +224,7 @@ export function App({ store, user, onSignIn }: { store: Store; user?: User; onSi
       </main>
 
     </div>
-      {current && <div className="scrim" onPointerDown={(e) => { if (e.target === e.currentTarget) close() }}><Detail key={current.id} app={current} isNew={isNew} onPatch={(p) => patch(current.id, p)} onMove={(s) => move(current.id, s)} onDelete={() => remove(current)} onClose={close} /></div>}
+      {current && <div className="scrim" onPointerDown={(e) => { if (e.target === e.currentTarget) close() }}><TypingContext value={setTyping}><Detail key={current.id} app={current} isNew={isNew} saveStatus={showSync ? SYNC[sync!] : 'Changes save as you type'} onPatch={(p) => patch(current.id, p)} onMove={(s) => move(current.id, s)} onDelete={() => remove(current)} onClose={close} /></TypingContext></div>}
       <div className="toast-area" role="status">{toast && <div className="toast">{toast.text}{toast.action && <button onClick={() => { toast.action!.run(); setToast(null) }}>{toast.action.label}</button>}</div>}</div>
     </>
   )

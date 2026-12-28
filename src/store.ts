@@ -4,11 +4,16 @@ import type { User } from 'firebase/auth'
 
 export interface Store {
   apps: Application[]
-  state: 'loading' | 'ready' | 'error'
+  /** 'refused' means the server said no, which reloading or reconnecting won't fix. */
+  state: 'loading' | 'ready' | 'error' | 'refused'
+  /** Only for accounts: whether the server has everything shown here. */
+  sync?: Sync
   add(list: Application[]): Promise<void>
   save(id: string, patch: Partial<Application>): Promise<void>
   remove(ids: string[]): Promise<void>
 }
+
+export type Sync = 'saved' | 'saving' | 'connecting' | 'offline-saving' | 'offline'
 
 const KEY = 'jt.applications'
 
@@ -47,18 +52,36 @@ export function useLocalStore(): Store {
 export function useCloudStore(user: User): Store {
   const [apps, setApps] = useState<Application[]>([])
   const [state, setState] = useState<Store['state']>('loading')
+  const [pending, setPending] = useState(false)
+  const [fromCache, setFromCache] = useState(true)
+  const [online, setOnline] = useState(navigator.onLine)
+  useEffect(() => {
+    const change = () => setOnline(navigator.onLine)
+    addEventListener('online', change)
+    addEventListener('offline', change)
+    return () => { removeEventListener('online', change); removeEventListener('offline', change) }
+  }, [])
   useEffect(() => {
     let stop = () => {}
     let gone = false
+    // An empty offline copy may just mean the server hasn't answered yet, so give it time before saying there's nothing.
+    const patience = setTimeout(() => setState((s) => (s === 'loading' ? 'ready' : s)), 12000)
     import('./cloud').then((c) => {
-      if (!gone) stop = c.watchApplications(user.uid, (list) => { setApps(list); setState('ready') }, () => setState('error'))
+      if (gone) return
+      stop = c.watchApplications(user.uid, (list, s) => {
+        if (list) setApps(list)
+        setPending(s.pending)
+        setFromCache(s.fromCache)
+        if (!s.empty || !s.fromCache || !navigator.onLine) setState('ready')
+      }, (code) => setState(code === 'permission-denied' ? 'refused' : 'error'))
     }, () => setState('error'))
-    return () => { gone = true; stop() }
+    return () => { gone = true; clearTimeout(patience); stop() }
   }, [user.uid])
+  const sync: Sync = !online ? (pending ? 'offline-saving' : 'offline') : pending ? 'saving' : fromCache ? 'connecting' : 'saved'
   return useMemo(() => ({
-    apps, state,
+    apps, state, sync,
     add: async (list) => (await import('./cloud')).addApplications(user.uid, list),
     save: async (id, patch) => (await import('./cloud')).saveApplication(user.uid, id, patch),
     remove: async (ids) => (await import('./cloud')).removeApplications(user.uid, ids),
-  }), [apps, state, user.uid])
+  }), [apps, state, sync, user.uid])
 }

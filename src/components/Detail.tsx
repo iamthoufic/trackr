@@ -1,12 +1,16 @@
-import { useEffect, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { LIMITS, OUTCOMES, safeUrl, stageLabel, TYPES, type Application, type JobType, type Outcome, type Status } from '../model'
 import { Icon, StageIcon, StageSelect } from './ui'
 
 type TextKey = 'company' | 'role' | 'nextLabel' | 'link' | 'location' | 'salary' | 'source' | 'contact' | 'resume' | 'notes'
 
+/** Tells the app that typed text is still waiting to be saved. */
+export const TypingContext = createContext<(waiting: boolean) => void>(() => {})
+
 /** Saves shortly after typing stops, and always before the panel or page goes away. */
 function useDraft(saved: string, commit: (v: string) => void) {
   const [value, setValue] = useState(saved)
+  const typing = useContext(TypingContext)
   const pending = useRef<string | null>(null)
   const timer = useRef(0)
   const latest = useRef(commit)
@@ -17,6 +21,7 @@ function useDraft(saved: string, commit: (v: string) => void) {
     const v = pending.current
     pending.current = null
     latest.current(v)
+    typing(false)
   }).current
   useEffect(() => { if (pending.current === null) setValue(saved) }, [saved])
   useEffect(() => {
@@ -26,6 +31,7 @@ function useDraft(saved: string, commit: (v: string) => void) {
   const change = (v: string) => {
     setValue(v)
     pending.current = v
+    typing(true)
     clearTimeout(timer.current)
     timer.current = window.setTimeout(flush, 500)
   }
@@ -43,8 +49,8 @@ function Notes({ app, onPatch }: { app: Application; onPatch: (p: Partial<Applic
   return <textarea id="f-notes" maxLength={LIMITS.notes} value={d.value} onChange={(e) => d.change(e.target.value)} onBlur={d.flush} placeholder="Job description, interview questions, who you spoke to…" />
 }
 
-export function Detail({ app, isNew, onPatch, onMove, onDelete, onClose }: {
-  app: Application; isNew: boolean; onPatch: (p: Partial<Application>) => void
+export function Detail({ app, isNew, saveStatus, onPatch, onMove, onDelete, onClose }: {
+  app: Application; isNew: boolean; saveStatus: string; onPatch: (p: Partial<Application>) => void
   onMove: (s: Status) => void; onDelete: () => void; onClose: () => void
 }) {
   const root = useRef<HTMLElement>(null)
@@ -93,7 +99,7 @@ export function Detail({ app, isNew, onPatch, onMove, onDelete, onClose }: {
           <li key={i}><StageIcon status={h.status} />{stageLabel(h.status)}<time>{new Date(h.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</time></li>))}</ol></>}
       </div>
       <div className="detail-foot">
-        <span className="muted">{isNew ? 'Add a role or company to save' : 'Changes save as you type'}</span>
+        <span className="muted" role="status">{isNew ? 'Add a role or company to save' : saveStatus}</span>
         <button className="button primary" onClick={onClose}>{isNew ? 'Close' : 'Done'}</button>
       </div>
     </aside>
