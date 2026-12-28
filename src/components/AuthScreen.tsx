@@ -50,7 +50,7 @@ export function AuthScreen({ onGuest }: { onGuest: () => void }) {
       <div className="auth-box">
         <Logo size={48} />
         <h1>{mode === 'in' ? `Sign in to ${APP_NAME}` : mode === 'up' ? `Create your ${APP_NAME} account` : 'Reset your password'}</h1>
-        <p className="muted">{mode === 'reset' ? 'We’ll email you a link to choose a new one.' : 'Every job and internship you apply to, on one board only you can see.'}</p>
+        <p className="muted">{mode === 'reset' ? 'We’ll email you a link to choose a new one.' : 'Every job and internship you apply to, on one board. Other people using this site can’t see yours.'}</p>
         {mode !== 'reset' && <>
           <button className="button wide" disabled={busy} onClick={() => run((c) => c.signInGoogle())}>Continue with Google</button>
           <div className="or"><span>or</span></div>

@@ -1,13 +1,17 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Each person can only ever reach their own applications.
+    // Each person can only ever reach their own applications. Anything not allowed here is refused.
     match /users/{uid}/applications/{appId} {
       function isOwner() {
-        return request.auth != null && request.auth.uid == uid;
+        return request.auth != null && request.auth.uid == uid
+          && request.auth.token.firebase.sign_in_provider in ['password', 'google.com'];
       }
       function text(d, key, max) {
         return d[key] is string && d[key].size() <= max;
+      }
+      function date(d, key) {
+        return d[key] is string && (d[key] == '' || d[key].matches('[0-9]{4}-[0-9]{2}-[0-9]{2}'));
       }
       function valid(d) {
         return d.keys().hasOnly(['company', 'role', 'type', 'status', 'outcome', 'appliedOn', 'nextOn',
@@ -17,7 +21,7 @@ service cloud.firestore {
           && d.type in ['internship', 'full-time', 'part-time', 'contract']
           && d.status in ['saved', 'applied', 'assessment', 'interview', 'offer', 'closed']
           && d.outcome in ['', 'rejected', 'no_reply', 'withdrew']
-          && text(d, 'appliedOn', 10) && text(d, 'nextOn', 10) && text(d, 'nextLabel', 200)
+          && date(d, 'appliedOn') && date(d, 'nextOn') && text(d, 'nextLabel', 200)
           && text(d, 'link', 2000) && text(d, 'location', 200) && text(d, 'salary', 200)
           && text(d, 'source', 200) && text(d, 'contact', 300) && text(d, 'resume', 200)
           && text(d, 'notes', 20000)
@@ -25,7 +29,10 @@ service cloud.firestore {
           && d.order is number && d.createdAt is number && d.updatedAt is number;
       }
       allow read, delete: if isOwner();
-      allow create, update: if isOwner() && valid(request.resource.data);
+      allow create, update: if isOwner() && appId.size() <= 64 && valid(request.resource.data);
+    }
+    match /{path=**} {
+      allow read, write: if false;
     }
   }
 }

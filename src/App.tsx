@@ -5,7 +5,7 @@ import { Calendar } from './components/Calendar'
 import { Detail } from './components/Detail'
 import { Insights } from './components/Insights'
 import { Table } from './components/Table'
-import { Icon, Logo, Menu } from './components/ui'
+import { Icon, Logo, Menu, Monogram } from './components/ui'
 import { APP_NAME } from './config'
 import { fromCsv, toCsv } from './csv'
 import { moveTo, needsFollowUp, newApplication, relativeDay, today, TYPES, type Application, type Status } from './model'
@@ -156,10 +156,10 @@ export function App({ store, user, onSignIn }: { store: Store; user?: User; onSi
           <select id="type-filter" className="filter" aria-label="Filter by type" value={type} onChange={(e) => setType(e.target.value)}>
             <option value="">All types</option>{TYPES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
           </select>
-          <button className="button primary" onClick={() => openNew()}><Icon name="plus" />New</button>
-          <Menu label="Menu" icon={<Icon name="more" />}>
+          {onSignIn && <button className="button sign-in" onClick={onSignIn}>Sign in</button>}
+          <button className="button primary" aria-label="New application" onClick={() => openNew()}><Icon name="plus" /><span>New</span></button>
+          <Menu label={user ? 'Account and settings' : 'Settings'} icon={user ? <Monogram name={user.email ?? 'You'} /> : <Icon name="more" />}>
             {user ? <p className="menu-note">Signed in as {user.email}</p> : <p className="menu-note">Saved in this browser only</p>}
-            {onSignIn && <button data-close onClick={onSignIn}>Sign in to sync</button>}
             <button data-close onClick={() => file.current?.click()}>Import from CSV</button>
             <button data-close onClick={download} disabled={!apps.length}>Export to CSV</button>
             <label className="menu-row" htmlFor="theme">Theme<select id="theme" value={theme} onChange={(e) => pickTheme(e.target.value)}><option value="">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>

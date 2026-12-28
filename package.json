@@ -8,7 +8,7 @@
     "type": "git",
     "url": "git+https://github.com/iamthoufic/trackr.git"
   },
-  "homepage": "https://trackr-kohl-seven.vercel.app",
+  "homepage": "https://trackr-board.vercel.app",
   "type": "module",
   "engines": {
     "node": ">=22"

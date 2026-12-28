@@ -2,9 +2,7 @@
 
 Keep track of every job and internship you apply to, on one board.
 
-**[Open the live site](https://trackr-kohl-seven.vercel.app)**. No account is needed: choose "Try it with examples" to look around.
-
-> Accounts aren't switched on for the live site yet. What you add there is saved in your own browser only.
+**[Open the live site](https://trackr-board.vercel.app)**. Sign in to sync between devices, or use it without an account and keep everything in your browser.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/board-dark.png">
@@ -57,6 +55,13 @@ Optional. Each person signs in and sees only their own applications.
 6. **Authentication > Settings > Authorized domains:** add your site's address.
 
 The four values are visible in the browser by design. [`firestore.rules`](firestore.rules) is what keeps each person's data private.
+
+## Privacy
+
+- Signed in: the database only lets you read or change your own applications. Tests check this on every change.
+- Without an account: nothing you add leaves your browser.
+- **Delete account** in the menu removes your applications and your account.
+- Whoever runs a copy of this site can see its stored data in their Firebase console, as with any hosted app.
 
 ## Deploy
 
