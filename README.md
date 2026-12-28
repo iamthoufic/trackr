@@ -1,42 +1,88 @@
 # Trackr
 
-Tracks job and internship applications: board, table, calendar and insights.
-Each person signs in and sees only their own applications.
+Keep track of every job and internship you apply to, on one board.
 
-## Run it
+**[Open the live site](https://trackr-kohl-seven.vercel.app)**. No account is needed: choose "Try it with examples" to look around.
 
+> Accounts aren't switched on for the live site yet. What you add there is saved in your own browser only.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/board-dark.png">
+  <img src="docs/board.png" alt="The board view, with example applications in columns from Saved to Closed">
+</picture>
+
+## Features
+
+- **Board:** drag applications through Saved, Applied, Assessment, Interview, Offer and Closed. Works with a mouse, touch or the keyboard.
+- **Table:** sort by any column and change the stage in place.
+- **Calendar:** see interviews, deadlines and the dates you applied.
+- **Insights:** see your reply rate, how far applications get and which sources reply.
+- **Follow-ups:** upcoming steps stay at the top, and applications with no reply for two weeks are flagged.
+- **CSV import and export:** bring in an existing spreadsheet. Common column names and date formats are recognised.
+- **Your choice of storage:** use it in the browser with no setup, or connect Firebase for accounts and sync.
+- Search, type filter, light and dark themes, keyboard shortcuts and a phone layout.
+
+| Table | Calendar |
+|---|---|
+| ![Table view](docs/table.png) | ![Calendar view](docs/calendar.png) |
+| **Insights** | **Application form** |
+| ![Insights view](docs/insights.png) | ![Application form](docs/form.png) |
+
+All companies in the screenshots are made up.
+
+## Run it yourself
+
+You need [Node.js](https://nodejs.org) 22 or newer.
+
+    git clone https://github.com/iamthoufic/trackr.git
+    cd trackr
     npm install
     npm run dev
 
-Without Firebase keys it works straight away and saves to the browser only.
+That's all you need. Without Firebase keys, everything is saved in your browser.
 
 ## Turn on accounts and sync
 
-1. At https://console.firebase.google.com create a project. The free Spark plan is enough to start.
-2. **Authentication > Sign-in method**: enable Google and Email/Password.
-3. **Firestore Database**: create a database in production mode, in a region near your users. The region can't be changed later.
-4. **Project settings > Your apps**: add a Web app. Copy `.env.example` to `.env.local` and fill in the four values.
-5. Publish the privacy rules. Until this is done, signed-in saving is refused:
+Optional. Each person signs in and sees only their own applications.
+
+1. Create a project in the [Firebase console](https://console.firebase.google.com). The free Spark plan is enough to start.
+2. **Authentication > Sign-in method:** enable Google and Email/Password.
+3. **Firestore Database:** create a database in production mode, in a region near your users. The region can't be changed later.
+4. **Project settings > Your apps:** add a Web app. Copy `.env.example` to `.env.local` and fill in the four values.
+5. Publish the privacy rules. Until this is done, saving to an account is refused.
 
        npx firebase login
        npx firebase deploy --only firestore:rules --project YOUR_PROJECT_ID
 
-6. Under **Authentication > Settings > Authorized domains**, add the site's address.
-7. Add the same four values to the Vercel project's environment variables, then deploy again.
+6. **Authentication > Settings > Authorized domains:** add your site's address.
 
-## Put it online
+The four values are visible in the browser by design. [`firestore.rules`](firestore.rules) is what keeps each person's data private.
+
+## Deploy
+
+The app is a static site, so any static host works. `vercel.json` is included for [Vercel](https://vercel.com):
 
     vercel deploy --prod
 
-The four values are visible in the browser by design. `firestore.rules` is what keeps data private,
-so run `npm run test:rules` after changing it, or after adding a field in `src/model.ts`.
+For accounts, also add the four `VITE_FIREBASE_*` values to your host's environment variables, then deploy again.
 
 ## Tests
 
-- `npm test`: stages, statistics, CSV import and export
-- `npm run test:rules`: privacy rules, in a local emulator (needs Java 21+; firebase-tools 16 needs 25)
-- `npm run emulators` then `npm run dev -- --mode emulator`: the full account flow, offline
+| Command | Checks |
+|---|---|
+| `npm test` | Stages, statistics, CSV import and export |
+| `npm run test:rules` | Privacy rules, in a local emulator. Needs Java 21 or newer |
 
-## Rename it
+To try the account flow offline, run `npm run emulators` in one terminal and `npm run dev -- --mode emulator` in another.
 
-Change `APP_NAME` in `src/config.ts` and the title in `index.html`.
+## Built with
+
+React, TypeScript, Vite, [dnd kit](https://dndkit.com) and Firebase. The font is Hanken Grotesk.
+
+## Contributing
+
+Bug reports and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). To report a security problem, see [SECURITY.md](SECURITY.md).
+
+## License
+
+[MIT](LICENSE)

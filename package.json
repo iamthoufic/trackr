@@ -1,15 +1,25 @@
 {
-  "name": "job-tracker",
-  "private": true,
+  "name": "trackr",
   "version": "0.1.0",
+  "private": true,
+  "description": "Track every job and internship you apply to, on one board.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/iamthoufic/trackr.git"
+  },
+  "homepage": "https://trackr-kohl-seven.vercel.app",
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run tests/unit.test.ts",
-    "test:rules": "firebase emulators:exec --only firestore --project demo-job-tracker \"vitest run tests/rules.test.ts\"",
-    "emulators": "firebase emulators:start --only auth,firestore --project demo-job-tracker",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-trackr \"vitest run tests/rules.test.ts\"",
+    "emulators": "firebase emulators:start --only auth,firestore --project demo-trackr",
     "deploy": "vercel deploy --prod"
   },
   "dependencies": {

@@ -5,7 +5,7 @@ const env = import.meta.env
 export const useEmulators = env.VITE_USE_EMULATORS === '1'
 
 export const firebaseConfig = useEmulators
-  ? { apiKey: 'demo', authDomain: 'localhost', projectId: 'demo-job-tracker', appId: 'demo' }
+  ? { apiKey: 'demo', authDomain: 'localhost', projectId: 'demo-trackr', appId: 'demo' }
   : {
       apiKey: env.VITE_FIREBASE_API_KEY,
       authDomain: env.VITE_FIREBASE_AUTH_DOMAIN,

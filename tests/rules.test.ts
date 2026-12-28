@@ -6,7 +6,7 @@ import { newApplication } from '../src/model'
 
 let env: RulesTestEnvironment
 beforeAll(async () => {
-  env = await initializeTestEnvironment({ projectId: 'demo-job-tracker', firestore: { rules: readFileSync('firestore.rules', 'utf8') } })
+  env = await initializeTestEnvironment({ projectId: 'demo-trackr', firestore: { rules: readFileSync('firestore.rules', 'utf8') } })
 })
 afterAll(() => env?.cleanup())
 

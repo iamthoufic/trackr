@@ -54,7 +54,6 @@ export function Detail({ app, isNew, onPatch, onMove, onDelete, onClose }: {
     if (isNew) root.current?.querySelector<HTMLInputElement>('#f-role')?.focus()
     else root.current?.focus()
     return () => back?.focus?.()
-    // eslint-disable-next-line
   }, [])
   const url = safeUrl(app.link)
   const field = (k: TextKey, label: string, placeholder: string) => (
