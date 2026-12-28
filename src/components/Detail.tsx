@@ -1,0 +1,96 @@
+import { useEffect, useRef, useState } from 'react'
+import { LIMITS, OUTCOMES, safeUrl, stageLabel, TYPES, type Application, type JobType, type Outcome, type Status } from '../model'
+import { Icon, StageIcon, StageSelect } from './ui'
+
+type TextKey = 'company' | 'role' | 'nextLabel' | 'link' | 'location' | 'salary' | 'source' | 'contact' | 'resume' | 'notes'
+
+/** Saves shortly after typing stops, and always before the panel or page goes away. */
+function useDraft(saved: string, commit: (v: string) => void) {
+  const [value, setValue] = useState(saved)
+  const pending = useRef<string | null>(null)
+  const timer = useRef(0)
+  const latest = useRef(commit)
+  latest.current = commit
+  const flush = useRef(() => {
+    clearTimeout(timer.current)
+    if (pending.current === null) return
+    const v = pending.current
+    pending.current = null
+    latest.current(v)
+  }).current
+  useEffect(() => { if (pending.current === null) setValue(saved) }, [saved])
+  useEffect(() => {
+    addEventListener('pagehide', flush)
+    return () => { removeEventListener('pagehide', flush); flush() }
+  }, [flush])
+  const change = (v: string) => {
+    setValue(v)
+    pending.current = v
+    clearTimeout(timer.current)
+    timer.current = window.setTimeout(flush, 500)
+  }
+  return { value, change, flush }
+}
+
+function Text({ app, k, onPatch, ...rest }: {
+  app: Application; k: TextKey; onPatch: (p: Partial<Application>) => void
+} & Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'onBlur'>) {
+  const d = useDraft(app[k], (v) => onPatch({ [k]: v }))
+  return <input id={`f-${k}`} type="text" maxLength={LIMITS[k]} autoComplete="off" {...rest} value={d.value} onChange={(e) => d.change(e.target.value)} onBlur={d.flush} />
+}
+function Notes({ app, onPatch }: { app: Application; onPatch: (p: Partial<Application>) => void }) {
+  const d = useDraft(app.notes, (notes) => onPatch({ notes }))
+  return <textarea id="f-notes" maxLength={LIMITS.notes} value={d.value} onChange={(e) => d.change(e.target.value)} onBlur={d.flush} placeholder="Job description, interview questions, who you spoke to…" />
+}
+
+export function Detail({ app, isNew, onPatch, onMove, onDelete, onClose }: {
+  app: Application; isNew: boolean; onPatch: (p: Partial<Application>) => void
+  onMove: (s: Status) => void; onDelete: () => void; onClose: () => void
+}) {
+  const root = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const back = document.activeElement as HTMLElement | null
+    if (isNew) root.current?.querySelector<HTMLInputElement>('#f-role')?.focus()
+    else root.current?.focus()
+    return () => back?.focus?.()
+    // eslint-disable-next-line
+  }, [])
+  const url = safeUrl(app.link)
+  const field = (k: TextKey, label: string, placeholder = '') => (
+    <div className="field"><label htmlFor={`f-${k}`}>{label}</label><Text app={app} k={k} onPatch={onPatch} placeholder={placeholder || 'Empty'} /></div>
+  )
+  return (
+    <aside className="detail" role="dialog" aria-label={app.role || 'New application'} ref={root} tabIndex={-1}>
+      <div className="detail-bar">
+        <button className="icon-button" aria-label="Close" onClick={onClose}><Icon name="close" /></button>
+        <span className="muted">{isNew ? 'Add a role or company to save' : 'Changes save as you type'}</span>
+        {!isNew && <button className="icon-button" aria-label="Delete application" onClick={onDelete}><Icon name="trash" /></button>}
+      </div>
+      <div className="detail-body">
+        <Text app={app} k="role" onPatch={onPatch} className="title-input" placeholder="Role" aria-label="Role" />
+        <Text app={app} k="company" onPatch={onPatch} className="company-input" placeholder="Company" aria-label="Company" />
+        <div className="field"><label htmlFor="f-status">Stage</label><StageSelect id="f-status" label="Stage" value={app.status} onChange={onMove} /></div>
+        {app.status === 'closed' && (
+          <div className="field"><label htmlFor="f-outcome">Outcome</label>
+            <select id="f-outcome" value={app.outcome} onChange={(e) => onPatch({ outcome: e.target.value as Outcome })}>{OUTCOMES.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}</select></div>
+        )}
+        <div className="field"><label htmlFor="f-type">Type</label>
+          <select id="f-type" value={app.type} onChange={(e) => onPatch({ type: e.target.value as JobType })}>{TYPES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}</select></div>
+        <div className="field"><label htmlFor="f-applied">Applied on</label><input id="f-applied" type="date" max="9999-12-31" value={app.appliedOn} onChange={(e) => onPatch({ appliedOn: e.target.value })} /></div>
+        <div className="field"><label htmlFor="f-next">Next date</label><input id="f-next" type="date" max="9999-12-31" value={app.nextOn} onChange={(e) => onPatch({ nextOn: e.target.value })} /></div>
+        {field('nextLabel', 'Next step', 'Interview, deadline, follow-up…')}
+        <div className="field"><label htmlFor="f-link">Job link</label><Text app={app} k="link" onPatch={onPatch} placeholder="Empty" inputMode="url" />
+          {url && <a className="icon-button" href={url} target="_blank" rel="noopener noreferrer" aria-label="Open job link in a new tab"><Icon name="open" /></a>}</div>
+        {field('location', 'Location', 'City or remote')}
+        {field('salary', 'Pay')}
+        {field('source', 'Source', 'LinkedIn, referral, careers page…')}
+        {field('contact', 'Contact')}
+        {field('resume', 'Résumé used', 'Which version you sent')}
+        <label className="notes-label" htmlFor="f-notes">Notes</label>
+        <Notes app={app} onPatch={onPatch} />
+        {!isNew && <><h3>History</h3><ol className="history">{[...app.history].reverse().map((h, i) => (
+          <li key={i}><StageIcon status={h.status} />{stageLabel(h.status)}<time>{new Date(h.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</time></li>))}</ol></>}
+      </div>
+    </aside>
+  )
+}

@@ -1,0 +1,31 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Each person can only ever reach their own applications.
+    match /users/{uid}/applications/{appId} {
+      function isOwner() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+      function text(d, key, max) {
+        return d[key] is string && d[key].size() <= max;
+      }
+      function valid(d) {
+        return d.keys().hasOnly(['company', 'role', 'type', 'status', 'outcome', 'appliedOn', 'nextOn',
+            'nextLabel', 'link', 'location', 'salary', 'source', 'contact', 'resume', 'notes',
+            'history', 'order', 'createdAt', 'updatedAt'])
+          && text(d, 'company', 200) && text(d, 'role', 200)
+          && d.type in ['internship', 'full-time', 'part-time', 'contract']
+          && d.status in ['saved', 'applied', 'assessment', 'interview', 'offer', 'closed']
+          && d.outcome in ['', 'rejected', 'no_reply', 'withdrew']
+          && text(d, 'appliedOn', 10) && text(d, 'nextOn', 10) && text(d, 'nextLabel', 200)
+          && text(d, 'link', 2000) && text(d, 'location', 200) && text(d, 'salary', 200)
+          && text(d, 'source', 200) && text(d, 'contact', 300) && text(d, 'resume', 200)
+          && text(d, 'notes', 20000)
+          && d.history is list && d.history.size() <= 100
+          && d.order is number && d.createdAt is number && d.updatedAt is number;
+      }
+      allow read, delete: if isOwner();
+      allow create, update: if isOwner() && valid(request.resource.data);
+    }
+  }
+}
