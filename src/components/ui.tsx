@@ -44,6 +44,13 @@ export function Monogram({ name }: { name: string }) {
   return <span className="monogram" style={{ '--h': hue } as React.CSSProperties} aria-hidden="true">{[...name.trim()][0]?.toUpperCase() ?? '?'}</span>
 }
 
+/** The site mark, drawn in the theme's own ink so it stands out on light and dark. */
+export const Logo = ({ size }: { size: number }) => (
+  <svg className="logo" width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
+    <rect width="32" height="32" rx="8.5" /><circle cx="16" cy="16" r="8.5" /><path d="M16 11a5 5 0 1 1-5 5h5z" />
+  </svg>
+)
+
 export function Menu({ label, icon, children }: { label: string; icon: ReactNode; children: ReactNode }) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)

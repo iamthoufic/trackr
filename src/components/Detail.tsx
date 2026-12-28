@@ -48,6 +48,7 @@ export function Detail({ app, isNew, onPatch, onMove, onDelete, onClose }: {
   onMove: (s: Status) => void; onDelete: () => void; onClose: () => void
 }) {
   const root = useRef<HTMLElement>(null)
+  const [startedNew] = useState(isNew)
   useEffect(() => {
     const back = document.activeElement as HTMLElement | null
     if (isNew) root.current?.querySelector<HTMLInputElement>('#f-role')?.focus()
@@ -56,40 +57,45 @@ export function Detail({ app, isNew, onPatch, onMove, onDelete, onClose }: {
     // eslint-disable-next-line
   }, [])
   const url = safeUrl(app.link)
-  const field = (k: TextKey, label: string, placeholder = '') => (
-    <div className="field"><label htmlFor={`f-${k}`}>{label}</label><Text app={app} k={k} onPatch={onPatch} placeholder={placeholder || 'Empty'} /></div>
+  const field = (k: TextKey, label: string, placeholder: string) => (
+    <div className="field"><label htmlFor={`f-${k}`}>{label}</label><Text app={app} k={k} onPatch={onPatch} placeholder={placeholder} /></div>
   )
   return (
-    <aside className="detail" role="dialog" aria-label={app.role || 'New application'} ref={root} tabIndex={-1}>
+    <aside className="detail" role="dialog" aria-modal="true" aria-label={app.role || 'New application'} ref={root} tabIndex={-1}>
       <div className="detail-bar">
-        <button className="icon-button" aria-label="Close" onClick={onClose}><Icon name="close" /></button>
-        <span className="muted">{isNew ? 'Add a role or company to save' : 'Changes save as you type'}</span>
+        <h2>{startedNew ? 'New application' : 'Edit application'}</h2>
         {!isNew && <button className="icon-button" aria-label="Delete application" onClick={onDelete}><Icon name="trash" /></button>}
+        <button className="icon-button" aria-label="Close" onClick={onClose}><Icon name="close" /></button>
       </div>
       <div className="detail-body">
-        <Text app={app} k="role" onPatch={onPatch} className="title-input" placeholder="Role" aria-label="Role" />
-        <Text app={app} k="company" onPatch={onPatch} className="company-input" placeholder="Company" aria-label="Company" />
-        <div className="field"><label htmlFor="f-status">Stage</label><StageSelect id="f-status" label="Stage" value={app.status} onChange={onMove} /></div>
-        {app.status === 'closed' && (
-          <div className="field"><label htmlFor="f-outcome">Outcome</label>
-            <select id="f-outcome" value={app.outcome} onChange={(e) => onPatch({ outcome: e.target.value as Outcome })}>{OUTCOMES.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}</select></div>
-        )}
-        <div className="field"><label htmlFor="f-type">Type</label>
-          <select id="f-type" value={app.type} onChange={(e) => onPatch({ type: e.target.value as JobType })}>{TYPES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}</select></div>
-        <div className="field"><label htmlFor="f-applied">Applied on</label><input id="f-applied" type="date" max="9999-12-31" value={app.appliedOn} onChange={(e) => onPatch({ appliedOn: e.target.value })} /></div>
-        <div className="field"><label htmlFor="f-next">Next date</label><input id="f-next" type="date" max="9999-12-31" value={app.nextOn} onChange={(e) => onPatch({ nextOn: e.target.value })} /></div>
-        {field('nextLabel', 'Next step', 'Interview, deadline, follow-up…')}
-        <div className="field"><label htmlFor="f-link">Job link</label><Text app={app} k="link" onPatch={onPatch} placeholder="Empty" inputMode="url" />
-          {url && <a className="icon-button" href={url} target="_blank" rel="noopener noreferrer" aria-label="Open job link in a new tab"><Icon name="open" /></a>}</div>
-        {field('location', 'Location', 'City or remote')}
-        {field('salary', 'Pay')}
-        {field('source', 'Source', 'LinkedIn, referral, careers page…')}
-        {field('contact', 'Contact')}
-        {field('resume', 'Résumé used', 'Which version you sent')}
-        <label className="notes-label" htmlFor="f-notes">Notes</label>
-        <Notes app={app} onPatch={onPatch} />
-        {!isNew && <><h3>History</h3><ol className="history">{[...app.history].reverse().map((h, i) => (
+        <div className="fields">
+          {field('role', 'Role', 'Software Engineer Intern')}
+          {field('company', 'Company', 'Who you’re applying to')}
+          <div className="field"><label htmlFor="f-status">Stage</label><StageSelect id="f-status" label="Stage" value={app.status} onChange={onMove} /></div>
+          {app.status === 'closed' && (
+            <div className="field"><label htmlFor="f-outcome">Outcome</label>
+              <select id="f-outcome" value={app.outcome} onChange={(e) => onPatch({ outcome: e.target.value as Outcome })}>{OUTCOMES.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}</select></div>
+          )}
+          <div className="field"><label htmlFor="f-type">Type</label>
+            <select id="f-type" value={app.type} onChange={(e) => onPatch({ type: e.target.value as JobType })}>{TYPES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}</select></div>
+          <div className="field"><label htmlFor="f-applied">Applied on</label><input id="f-applied" type="date" max="9999-12-31" value={app.appliedOn} onChange={(e) => onPatch({ appliedOn: e.target.value })} /></div>
+          <div className="field"><label htmlFor="f-next">Next date</label><input id="f-next" type="date" max="9999-12-31" value={app.nextOn} onChange={(e) => onPatch({ nextOn: e.target.value })} /></div>
+          {field('nextLabel', 'Next step', 'Interview, deadline, follow-up…')}
+          {field('location', 'Location', 'City or remote')}
+          <div className="field full"><label htmlFor="f-link">Job link</label><Text app={app} k="link" onPatch={onPatch} placeholder="Paste the job posting’s address" inputMode="url" />
+            {url && <a className="icon-button" href={url} target="_blank" rel="noopener noreferrer" aria-label="Open job link in a new tab"><Icon name="open" /></a>}</div>
+          {field('salary', 'Pay', 'Salary or stipend')}
+          {field('source', 'Source', 'LinkedIn, referral, careers page…')}
+          {field('contact', 'Contact', 'Recruiter or referrer')}
+          {field('resume', 'Résumé used', 'Which version you sent')}
+          <div className="field full"><label htmlFor="f-notes">Notes</label><Notes app={app} onPatch={onPatch} /></div>
+        </div>
+        {!startedNew && <><h3>History</h3><ol className="history">{[...app.history].reverse().map((h, i) => (
           <li key={i}><StageIcon status={h.status} />{stageLabel(h.status)}<time>{new Date(h.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</time></li>))}</ol></>}
+      </div>
+      <div className="detail-foot">
+        <span className="muted">{isNew ? 'Add a role or company to save' : 'Changes save as you type'}</span>
+        <button className="button primary" onClick={onClose}>{isNew ? 'Close' : 'Done'}</button>
       </div>
     </aside>
   )

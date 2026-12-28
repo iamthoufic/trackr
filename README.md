@@ -1,4 +1,4 @@
-# Shortlist (working title)
+# Trackr
 
 Tracks job and internship applications: board, table, calendar and insights.
 Each person signs in and sees only their own applications.
@@ -16,14 +16,17 @@ Without Firebase keys it works straight away and saves to the browser only.
 2. **Authentication > Sign-in method**: enable Google and Email/Password.
 3. **Firestore Database**: create a database in production mode, in a region near your users. The region can't be changed later.
 4. **Project settings > Your apps**: add a Web app. Copy `.env.example` to `.env.local` and fill in the four values.
-5. Put it online:
+5. Publish the privacy rules. Until this is done, signed-in saving is refused:
 
        npx firebase login
-       npx firebase use --add
-       npm run deploy
+       npx firebase deploy --only firestore:rules --project YOUR_PROJECT_ID
 
-   This publishes the site and `firestore.rules`. Until the rules are deployed, signed-in saving is refused.
-6. With your own domain, add it under **Authentication > Settings > Authorized domains**.
+6. Under **Authentication > Settings > Authorized domains**, add the site's address.
+7. Add the same four values to the Vercel project's environment variables, then deploy again.
+
+## Put it online
+
+    vercel deploy --prod
 
 The four values are visible in the browser by design. `firestore.rules` is what keeps data private,
 so run `npm run test:rules` after changing it, or after adding a field in `src/model.ts`.

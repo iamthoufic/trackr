@@ -1,5 +1,5 @@
 /** Rename the platform here (and in index.html, for the title shown while loading). */
-export const APP_NAME = 'Shortlist'
+export const APP_NAME = 'Trackr'
 
 const env = import.meta.env
 export const useEmulators = env.VITE_USE_EMULATORS === '1'

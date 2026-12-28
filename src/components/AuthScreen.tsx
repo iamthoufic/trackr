@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { APP_NAME } from '../config'
+import { Logo } from './ui'
 
 const MESSAGES: Record<string, string> = {
   'auth/invalid-credential': 'That email and password don’t match an account.',
@@ -47,7 +48,7 @@ export function AuthScreen({ onGuest }: { onGuest: () => void }) {
   return (
     <main className="auth">
       <div className="auth-box">
-        <img src="/icon.svg" alt="" width="40" height="40" />
+        <Logo size={48} />
         <h1>{mode === 'in' ? `Sign in to ${APP_NAME}` : mode === 'up' ? `Create your ${APP_NAME} account` : 'Reset your password'}</h1>
         <p className="muted">{mode === 'reset' ? 'We’ll email you a link to choose a new one.' : 'Every job and internship you apply to, on one board only you can see.'}</p>
         {mode !== 'reset' && <>

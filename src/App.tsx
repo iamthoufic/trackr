@@ -5,7 +5,7 @@ import { Calendar } from './components/Calendar'
 import { Detail } from './components/Detail'
 import { Insights } from './components/Insights'
 import { Table } from './components/Table'
-import { Icon, Menu } from './components/ui'
+import { Icon, Logo, Menu } from './components/ui'
 import { APP_NAME } from './config'
 import { fromCsv, toCsv } from './csv'
 import { moveTo, needsFollowUp, newApplication, relativeDay, today, TYPES, type Application, type Status } from './model'
@@ -90,7 +90,7 @@ export function App({ store, user, onSignIn }: { store: Store; user?: User; onSi
     const key = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return
       if (e.key === 'Escape') { if (!document.querySelector('.card.lifted')) close(); return }
-      if ((e.target as Element).closest('input,textarea,select')) return
+      if (document.querySelector('.detail') || (e.target as Element).closest('input,textarea,select')) return
       const v = VIEWS[Number(e.key) - 1]
       if (v) setView(v.id)
       else if (e.key === 'n') { e.preventDefault(); openNew() }
@@ -145,9 +145,10 @@ export function App({ store, user, onSignIn }: { store: Store; user?: User; onSi
   }
 
   return (
-    <div className="shell">
+    <>
+    <div className="shell" inert={Boolean(current)}>
       <header className="top">
-        <div className="brand"><img src="/icon.svg" alt="" width="24" height="24" /><h1>{APP_NAME}</h1></div>
+        <div className="brand"><Logo size={38} /><h1>{APP_NAME}</h1></div>
         <nav aria-label="Views">{VIEWS.map((v) => (
           <button key={v.id} aria-current={view === v.id ? 'page' : undefined} onClick={() => setView(v.id)}><Icon name={v.id} />{v.label}</button>))}</nav>
         <div className="tools">
@@ -196,8 +197,9 @@ export function App({ store, user, onSignIn }: { store: Store; user?: User; onSi
           : <Insights apps={shown} onOpen={setOpenId} />}
       </main>
 
-      {current && <><div className="scrim" onClick={close} /><Detail key={current.id} app={current} isNew={isNew} onPatch={(p) => patch(current.id, p)} onMove={(s) => move(current.id, s)} onDelete={() => remove(current)} onClose={close} /></>}
-      <div className="toast-area" role="status">{toast && <div className="toast">{toast.text}{toast.action && <button onClick={() => { toast.action!.run(); setToast(null) }}>{toast.action.label}</button>}</div>}</div>
     </div>
+      {current && <div className="scrim" onPointerDown={(e) => { if (e.target === e.currentTarget) close() }}><Detail key={current.id} app={current} isNew={isNew} onPatch={(p) => patch(current.id, p)} onMove={(s) => move(current.id, s)} onDelete={() => remove(current)} onClose={close} /></div>}
+      <div className="toast-area" role="status">{toast && <div className="toast">{toast.text}{toast.action && <button onClick={() => { toast.action!.run(); setToast(null) }}>{toast.action.label}</button>}</div>}</div>
+    </>
   )
 }
