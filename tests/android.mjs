@@ -10,7 +10,7 @@ const adb = (...args) => execFileSync('adb', args, { maxBuffer: 5e7 })
 const sh = (cmd) => adb('shell', cmd).toString().trim()
 const back = () => sh('input keyevent 4')
 mkdirSync('shots', { recursive: true })
-const shot = (name) => writeFileSync(`shots/${name}.png`, adb('exec-out', 'screencap', '-p'))
+const shot = async (name) => { await wait(3000); writeFileSync(`shots/${name}.png`, adb('exec-out', 'screencap', '-p')) } // the emulator paints slowly
 const screen = () => { try { return sh('uiautomator dump /sdcard/ui.xml >/dev/null && cat /sdcard/ui.xml') } catch { return '' } }
 
 let failed = 0
@@ -60,7 +60,7 @@ try {
   let page = await open()
   await until(() => has(page, '#email, .theme-toggle'), 40000)
   await wait(3000)
-  shot('1-sign-in')
+  await shot('1-sign-in')
   check('opens on the sign-in screen', await has(page, '#email'))
   const ui = screen()
   if (process.env.SIGNED) check('fills the screen, with no address bar', ui && !/url_bar|trackr-board\.vercel\.app"/.test(ui), ui.slice(0, 300))
@@ -75,7 +75,7 @@ try {
   await page.touchscreen.tap(x, y)
   const google = await until(async () => (await browser.pages()).find((p) => p.url().startsWith('https://accounts.google.com')), 30000)
   await wait(3000)
-  shot('2-google')
+  await shot('2-google')
   check('Google sign-in page opens', google, (await browser.pages()).map((p) => p.url().split('?')[0]).join())
   if (google) {
     const text = await google.evaluate(() => document.body.innerText).catch(() => '')
@@ -87,7 +87,7 @@ try {
   await click(page, 'Use it without')
   await until(() => has(page, '.theme-toggle'))
   await wait(800)
-  shot('3-board')
+  await shot('3-board')
   await page.evaluate(() => document.querySelector('.tools .primary').click())
   await until(() => has(page, '#f-role'))
   await page.type('#f-role', 'Android Intern')
@@ -95,7 +95,7 @@ try {
   check('company logo loads', await until(() => page.evaluate(() => document.querySelector('.logo-row img')?.naturalWidth >= 24)))
   await page.evaluate(() => document.querySelector('#f-source').click())
   check('source list opens', await until(() => has(page, '.options li')))
-  shot('4-form')
+  await shot('4-form')
   await page.evaluate(() => document.activeElement.blur())
   await wait(1500)
   if (/mInputShown=true/.test(sh('dumpsys input_method'))) { back(); await wait(800) } // the first press only hides the keyboard
@@ -105,7 +105,7 @@ try {
   check('back does not leave the app', /TrustedWebActivity|CustomTab|LauncherActivity/i.test(sh('dumpsys activity activities | grep -m1 -i resumedActivity')) && await has(page, '.card'), sh('dumpsys activity activities | grep -m1 -i resumedActivity'))
   await page.evaluate(() => document.querySelector('.theme-toggle').click())
   await wait(1000)
-  shot('5-theme')
+  await shot('5-theme')
   check('fits the screen', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
 
   await wait(4000) // let the browser write to storage
@@ -115,9 +115,9 @@ try {
   page = await open()
   const kept = await until(() => page.evaluate(() => document.body.innerText.includes('Android Intern')), 25000)
   await wait(1000)
-  shot('6-offline')
+  await shot('6-offline')
   check('reopens with no connection, application still there', kept, await page.evaluate(() => document.body.innerText.slice(0, 200)).catch(() => ''))
-  check('really is offline', await page.evaluate(() => fetch('/manifest.webmanifest?x=' + Date.now(), { cache: 'no-store' }).then(() => false, () => true)))
+  check('really is offline', await page.evaluate(() => fetch('/robots.txt?x=' + Date.now(), { cache: 'no-store' }).then(() => false, () => true)))
 
   sh('cmd connectivity airplane-mode disable; svc wifi enable; svc data enable')
   back(); await wait(1500)
@@ -126,7 +126,7 @@ try {
 } catch (e) {
   failed++
   console.log('STOPPED', e.message)
-  try { shot('stopped'); console.log(sh('dumpsys activity activities | grep -i resumedActivity')) } catch {}
+  try { await shot('stopped'); console.log(sh('dumpsys activity activities | grep -i resumedActivity')) } catch {}
   try {
     console.log('--- crashes\n' + sh('logcat -d -b crash | tail -60'))
     console.log('--- events\n' + sh(`logcat -d | grep -iE "${APP}|ActivityTaskManager: (START|Displayed|Force)|am_crash|TWA|CustomTab|has died|Killing|chrome.*(fatal|exception)" | tail -60`))
