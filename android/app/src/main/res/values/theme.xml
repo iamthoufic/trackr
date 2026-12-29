@@ -1,0 +1,9 @@
+<resources>
+    <color name="light">#FFFFFF</color>
+    <color name="dark">#191919</color>
+    <color name="launch">#FFFFFF</color>
+    <color name="icon">#1C1C1A</color>
+    <style name="Launch" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/launch</item>
+    </style>
+</resources>

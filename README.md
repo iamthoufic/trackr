@@ -74,11 +74,20 @@ The app is a static site, so any static host works. `vercel.json` is included fo
 
 For accounts, also add the four `VITE_FIREBASE_*` values to your host's environment variables, then deploy again.
 
+## Android app
+
+`android/` holds a small app that shows the site full screen through the phone's browser (a [Trusted Web Activity](https://developer.chrome.com/docs/android/trusted-web-activity)). It targets Android 17 and installs on Android 8 and newer. Website updates reach it without a new release.
+
+Open `android/` in Android Studio to build it. [`android.yml`](.github/workflows/android.yml) also builds it on GitHub and tests it on an Android 17 emulator.
+
+To point it at your own copy of the site, change the address in `android/app/build.gradle.kts` and `res/values/strings.xml`, the `applicationId`, and the app name and key fingerprint in `public/.well-known/assetlinks.json`. If the fingerprint doesn't match the key that signed the app, it still works but shows an address bar.
+
 ## Tests
 
 | Command | Checks |
 |---|---|
 | `npm test` | Stages, statistics, CSV import and export |
+| `tests/android.mjs` | The Android app on an emulator. Runs on GitHub |
 | `npm run test:rules` | Privacy rules, in a local emulator. Needs Java 21 or newer |
 
 To try the account flow offline, run `npm run emulators` in one terminal and `npm run dev -- --mode emulator` in another.

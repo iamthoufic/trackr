@@ -1,0 +1,134 @@
+// Installs the app on a running emulator and uses it like a person would. Run by .github/workflows/android.yml.
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import puppeteer from 'puppeteer-core'
+
+const APP = 'io.github.iamthoufic.trackr'
+const SITE = 'https://trackr-board.vercel.app'
+const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+const adb = (...args) => execFileSync('adb', args, { maxBuffer: 5e7 })
+const sh = (cmd) => adb('shell', cmd).toString().trim()
+const back = () => sh('input keyevent 4')
+mkdirSync('shots', { recursive: true })
+const shot = (name) => writeFileSync(`shots/${name}.png`, adb('exec-out', 'screencap', '-p'))
+const screen = () => { try { return sh('uiautomator dump /sdcard/ui.xml >/dev/null && cat /sdcard/ui.xml') } catch { return '' } }
+
+let failed = 0
+const check = (name, ok, extra = '') => { if (!ok) failed++; console.log(ok ? 'PASS' : 'FAIL', name, ok ? '' : extra) }
+async function until(fn, ms = 20000) {
+  for (const end = Date.now() + ms; Date.now() < end; await wait(400)) { const v = await Promise.resolve().then(fn).catch(() => null); if (v) return v }
+  return null
+}
+
+let browser
+async function open() {
+  sh(`am start -W -n ${APP}/com.google.androidbrowserhelper.trusted.LauncherActivity`)
+  const page = await until(async () => {
+    adb('forward', 'tcp:9222', 'localabstract:chrome_devtools_remote')
+    browser = await puppeteer.connect({ browserURL: 'http://127.0.0.1:9222', defaultViewport: null })
+    const p = (await browser.pages()).find((x) => x.url().startsWith(SITE))
+    if (!p) await browser.disconnect()
+    return p
+  }, 60000)
+  if (!page) throw new Error('Trackr did not open in the browser')
+  return page
+}
+async function stop() {
+  await browser?.disconnect().catch(() => {})
+  sh('am force-stop com.android.chrome')
+  sh(`am force-stop ${APP}`)
+}
+const click = (page, text) => page.evaluate((t) => {
+  const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim().startsWith(t))
+  if (!b) throw Error('No button: ' + t)
+  b.click()
+}, text)
+const has = (page, selector) => page.evaluate((s) => Boolean(document.querySelector(s)), selector)
+
+try {
+  adb('root'); adb('wait-for-device'); await wait(2000)
+  console.log('Android', sh('getprop ro.build.version.release'), '(API', sh('getprop ro.build.version.sdk') + ')', '| Chrome', sh("dumpsys package com.android.chrome | grep -m1 versionName"))
+  // Skip the browser's own welcome pages, which a real phone has already been through.
+  sh(`echo "chrome --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line; chmod 644 /data/local/tmp/chrome-command-line; am set-debug-app --persistent com.android.chrome`)
+  adb('install', '-r', process.argv[2])
+  check('installs', sh(`pm list packages ${APP}`).includes(APP))
+  if (process.env.SIGNED) {
+    sh(`pm verify-app-links --re-verify ${APP}`)
+    check('Android trusts it with the site address', await until(() => /trackr-board\.vercel\.app: verified/.test(sh(`pm get-app-links ${APP}`)), 60000), sh(`pm get-app-links ${APP}`))
+  }
+
+  let page = await open()
+  await until(() => has(page, '#email, .theme-toggle'), 40000)
+  await wait(3000)
+  shot('1-sign-in')
+  check('opens on the sign-in screen', await has(page, '#email'))
+  const ui = screen()
+  if (process.env.SIGNED) check('fills the screen, with no address bar', ui && !/url_bar|trackr-board\.vercel\.app"/.test(ui), ui.slice(0, 300))
+  check('works offline later (saved copy ready)', await until(() => page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.active?.state === 'activated')))
+
+  // Google sign-in: goes as far as Google's own page. Finishing needs a real person's account.
+  await page.evaluate(() => {
+    const b = [...document.querySelectorAll('button')].find((x) => x.textContent.includes('Google')).getBoundingClientRect()
+    window.__at = [b.x + b.width / 2, b.y + b.height / 2]
+  })
+  const [x, y] = await page.evaluate(() => window.__at)
+  await page.touchscreen.tap(x, y)
+  const google = await until(async () => (await browser.pages()).find((p) => p.url().startsWith('https://accounts.google.com')), 30000)
+  await wait(3000)
+  shot('2-google')
+  check('Google sign-in page opens', google, (await browser.pages()).map((p) => p.url().split('?')[0]).join())
+  if (google) {
+    const text = await google.evaluate(() => document.body.innerText).catch(() => '')
+    check('Google does not block the app', !/couldn.t sign you in|disallowed|not be secure/i.test(text), text.slice(0, 200))
+    back()
+    check('back returns to Trackr', await until(async () => (await has(page, '#email')) && !(await browser.pages()).some((p) => p.url().startsWith('https://accounts.google.com'))))
+  }
+
+  await click(page, 'Use it without')
+  await until(() => has(page, '.theme-toggle'))
+  await wait(800)
+  shot('3-board')
+  await page.evaluate(() => document.querySelector('.tools .primary').click())
+  await until(() => has(page, '#f-role'))
+  await page.type('#f-role', 'Android Intern')
+  await page.type('#f-company', 'Zoho')
+  check('company logo loads', await until(() => page.evaluate(() => document.querySelector('.logo-row img')?.naturalWidth >= 24)))
+  await page.evaluate(() => document.querySelector('#f-source').click())
+  check('source list opens', await until(() => has(page, '.options li')))
+  shot('4-form')
+  await page.evaluate(() => document.activeElement.blur())
+  await wait(1500)
+  if (/mInputShown=true/.test(sh('dumpsys input_method'))) { back(); await wait(800) } // the first press only hides the keyboard
+  back()
+  check('back closes the form', await until(async () => !(await has(page, '.detail'))))
+  await wait(800)
+  check('back does not leave the app', /TrustedWebActivity|CustomTab|LauncherActivity/i.test(sh('dumpsys activity activities | grep -m1 -i resumedActivity')) && await has(page, '.card'), sh('dumpsys activity activities | grep -m1 -i resumedActivity'))
+  await page.evaluate(() => document.querySelector('.theme-toggle').click())
+  await wait(1000)
+  shot('5-theme')
+  check('fits the screen', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+
+  await wait(4000) // let the browser write to storage
+  await stop()
+  sh('svc wifi disable; svc data disable; cmd connectivity airplane-mode enable')
+  await wait(3000)
+  page = await open()
+  const kept = await until(() => page.evaluate(() => document.body.innerText.includes('Android Intern')), 25000)
+  await wait(1000)
+  shot('6-offline')
+  check('reopens with no connection, application still there', kept, await page.evaluate(() => document.body.innerText.slice(0, 200)).catch(() => ''))
+  check('really is offline', await page.evaluate(() => fetch('/manifest.webmanifest?x=' + Date.now(), { cache: 'no-store' }).then(() => false, () => true)))
+
+  sh('cmd connectivity airplane-mode disable; svc wifi enable; svc data enable')
+  back(); await wait(1500)
+  check('back on the board leaves the app', !sh('dumpsys activity activities | grep -m1 -i resumedActivity').includes('CustomTab') || !/Trackr/.test(screen()))
+  check('no crash', !sh(`logcat -d -b crash`).includes(APP), sh('logcat -d -b crash | tail -20'))
+} catch (e) {
+  failed++
+  console.log('STOPPED', e.message)
+  try { shot('stopped'); console.log(sh('dumpsys activity activities | grep -i resumedActivity')) } catch {}
+} finally {
+  await browser?.disconnect().catch(() => {})
+}
+console.log(failed ? `${failed} failed` : 'All passed')
+process.exit(failed ? 1 : 0)

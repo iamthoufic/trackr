@@ -1,0 +1,6 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": { "namespace": "android_app", "package_name": "io.github.iamthoufic.trackr", "sha256_cert_fingerprints": ["3C:00:61:D3:42:86:DB:E9:F7:91:47:FE:CC:FC:E8:C6:9C:08:80:BC:0E:37:09:B6:4B:D9:A7:A0:2D:25:38:90"] }
+  }
+]

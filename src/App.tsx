@@ -79,6 +79,25 @@ export function App({ store, user, onSignIn }: { store: Store; user?: User; onSi
   const current = openId ? (apps.find((a) => a.id === openId) ?? (draft?.id === openId ? draft : null)) : null
   const isNew = Boolean(current && !apps.some((a) => a.id === current.id))
   const close = useCallback(() => setOpenId(null), [])
+  // The back button closes the form instead of leaving the app.
+  const formOpen = Boolean(current)
+  const showing = useRef(formOpen)
+  const goingBack = useRef(false)
+  useEffect(() => {
+    showing.current = formOpen
+    if (goingBack.current) return
+    if (formOpen && !history.state?.form) history.pushState({ form: true }, '')
+    else if (!formOpen && history.state?.form) { goingBack.current = true; history.back() }
+  }, [formOpen])
+  useEffect(() => {
+    const popped = () => {
+      if (!goingBack.current) return history.state?.form ? undefined : close()
+      goingBack.current = false
+      if (showing.current) history.pushState({ form: true }, '') // another form was opened meanwhile
+    }
+    addEventListener('popstate', popped)
+    return () => removeEventListener('popstate', popped)
+  }, [close])
   const openNew = useCallback((status: Status = 'applied') => {
     const d = newApplication({ status })
     setDraft(d)

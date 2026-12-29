@@ -5,3 +5,5 @@ import './styles.css'
 import { Root } from './Root'
 
 createRoot(document.getElementById('root')!).render(<StrictMode><Root /></StrictMode>)
+
+if (import.meta.env.PROD && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {})
