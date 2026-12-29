@@ -6,7 +6,8 @@ import {
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { formatDate, needsFollowUp, outcomeLabel, relativeDay, STAGES, stageLabel, today, typeLabel, type Application, type Status } from '../model'
-import { Icon, Monogram, StageIcon } from './ui'
+import { Icon, StageIcon } from './ui'
+import { CompanyLogo } from './CompanyLogo'
 
 type Columns = Record<Status, string[]>
 const pointerFirst: CollisionDetection = (args) => {
@@ -21,7 +22,7 @@ function CardBody({ app }: { app: Application }) {
   const open = app.status !== 'closed'
   return <>
     <span className="card-top">
-      <Monogram name={app.company || app.role} />
+      <CompanyLogo app={app} />
       <span className="card-names"><strong>{app.role || 'Untitled role'}</strong><span>{app.company || 'No company yet'}</span></span>
     </span>
     {open && app.nextOn && (

@@ -1,3 +1,5 @@
+import { isUploadedLogo } from './companies'
+
 export const STAGES = [
   { id: 'saved', label: 'Saved' },
   { id: 'applied', label: 'Applied' },
@@ -23,6 +25,9 @@ export const OUTCOMES = [
 ] as const
 export type Outcome = (typeof OUTCOMES)[number]['id'] | ''
 
+/** Common answers to "where did you find it?". People can type anything else. */
+export const SOURCES = ['LinkedIn', 'Indeed', 'Naukri', 'Internshala', 'Unstop', 'Glassdoor', 'Wellfound', 'Handshake', 'Careers page', 'Referral', 'Campus placement', 'Recruiter', 'Job fair']
+
 export interface Application {
   id: string
   company: string
@@ -41,6 +46,10 @@ export interface Application {
   contact: string
   resume: string
   notes: string
+  /** The employer's site, used to find its logo. */
+  website: string
+  /** Empty to find one automatically, 'none' for initials, or an uploaded picture as a data URL. */
+  logo: string
   history: { status: Status; at: number }[]
   order: number
   createdAt: number
@@ -49,7 +58,7 @@ export interface Application {
 
 export const LIMITS: Partial<Record<keyof Application, number>> = {
   company: 200, role: 200, nextLabel: 200, link: 2000, location: 200, salary: 200,
-  source: 200, contact: 300, resume: 200, notes: 20000, appliedOn: 10, nextOn: 10,
+  source: 200, contact: 300, resume: 200, notes: 20000, website: 200, appliedOn: 10, nextOn: 10,
 }
 
 export const stageLabel = (s: Status) => STAGES.find((x) => x.id === s)!.label
@@ -93,7 +102,7 @@ export function newApplication(patch: Partial<Application> = {}): Application {
     id: crypto.randomUUID(), company: '', role: '', type: 'internship',
     outcome: status === 'closed' ? 'rejected' : '',
     appliedOn: status === 'saved' ? '' : today(),
-    nextOn: '', nextLabel: '', link: '', location: '', salary: '', source: '', contact: '', resume: '', notes: '',
+    nextOn: '', nextLabel: '', link: '', location: '', salary: '', source: '', contact: '', resume: '', notes: '', website: '', logo: '',
     order: now, createdAt: now, updatedAt: now,
     ...patch, status,
     history: patch.history ?? [{ status, at: now }],
@@ -159,6 +168,7 @@ export function normalize(raw: Record<string, unknown>, id: string): Application
     nextOn: isValidDate(str('nextOn')) ? str('nextOn') : '',
     nextLabel: str('nextLabel'), link: str('link'), location: str('location'), salary: str('salary'),
     source: str('source'), contact: str('contact'), resume: str('resume'), notes: str('notes'),
+    website: str('website'), logo: raw.logo === 'none' || (typeof raw.logo === 'string' && isUploadedLogo(raw.logo)) ? raw.logo as string : '',
     history: history.length ? history : [{ status, at: createdAt }],
     order: num(raw.order, createdAt), createdAt, updatedAt: num(raw.updatedAt, createdAt),
   }

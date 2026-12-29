@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { APP_NAME } from '../config'
 import { Logo } from './ui'
 
@@ -23,6 +23,9 @@ export function AuthScreen({ onGuest }: { onGuest: () => void }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [sent, setSent] = useState(false)
+  const [stay, setStay] = useState(true)
+  const [expired] = useState(() => sessionStorage.getItem('jt.expired') === '1')
+  useEffect(() => sessionStorage.removeItem('jt.expired'), [])
 
   async function run(fn: (c: typeof import('../cloud')) => Promise<unknown>) {
     setBusy(true); setError(''); setSent(false)
@@ -41,7 +44,10 @@ export function AuthScreen({ onGuest }: { onGuest: () => void }) {
     const email = String(data.get('email')).trim()
     const password = String(data.get('password') ?? '')
     if (mode === 'reset') { if (await run((c) => c.resetPassword(email))) setSent(true) }
-    else await run((c) => (mode === 'in' ? c.signInEmail(email, password) : c.signUpEmail(email, password)))
+    else await run(async (c) => {
+      await c.staySignedIn(stay)
+      await (mode === 'in' ? c.signInEmail(email, password) : c.signUpEmail(email, password))
+    })
   }
   const go = (m: typeof mode) => { setMode(m); setError(''); setSent(false) }
 
@@ -51,8 +57,11 @@ export function AuthScreen({ onGuest }: { onGuest: () => void }) {
         <Logo size={48} />
         <h1>{mode === 'in' ? `Sign in to ${APP_NAME}` : mode === 'up' ? `Create your ${APP_NAME} account` : 'Reset your password'}</h1>
         <p className="muted">{mode === 'reset' ? 'We’ll email you a link to choose a new one.' : 'Every job and internship you apply to, on one board. Other people using this site can’t see yours.'}</p>
+        {expired && <p className="notice" role="status">You were signed out because you hadn’t visited for 30 days. Your applications are safe in your account.</p>}
         {mode !== 'reset' && <>
-          <button className="button wide" disabled={busy} onClick={() => run((c) => c.signInGoogle())}>Continue with Google</button>
+          <label className="check" htmlFor="stay"><input id="stay" type="checkbox" checked={stay} onChange={(e) => setStay(e.target.checked)} />Keep me signed in</label>
+          {!stay && <p className="muted small-text">Closing this tab will sign you out. Best for shared computers.</p>}
+          <button className="button wide" disabled={busy} onClick={() => run(async (c) => { await c.staySignedIn(stay); await c.signInGoogle() })}>Continue with Google</button>
           <div className="or"><span>or</span></div>
         </>}
         <form onSubmit={submit}>

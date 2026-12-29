@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing'
-import { collection, collectionGroup, deleteDoc, doc, getDoc, getDocs, setDoc, updateDoc } from 'firebase/firestore'
+import { collection, collectionGroup, deleteDoc, deleteField, doc, getDoc, getDocs, setDoc, updateDoc } from 'firebase/firestore'
 import { afterAll, beforeAll, it } from 'vitest'
 import { newApplication } from '../src/model'
 
@@ -10,7 +10,7 @@ beforeAll(async () => {
 })
 afterAll(() => env?.cleanup())
 
-const { id: _id, ...data } = newApplication({ company: 'Acme', role: 'Dev' })
+const { id: _id, website: _w, logo: _l, ...data } = newApplication({ company: 'Acme', role: 'Dev' })
 const db = (uid?: string, provider: 'password' | 'google.com' | 'anonymous' = 'password') => (uid ? env.authenticatedContext(uid, { firebase: { sign_in_provider: provider, identities: {} } }) : env.unauthenticatedContext()).firestore()
 const ref = (as: string | undefined, owner: string) => doc(db(as), `users/${owner}/applications/a1`)
 
@@ -44,6 +44,15 @@ it('rejects bad data', async () => {
   await assertFails(setDoc(ref('ann', 'ann'), { ...data, status: 'nope' }))
   await assertFails(setDoc(ref('ann', 'ann'), { ...data, appliedOn: 'yesterday' }))
   await assertFails(setDoc(ref('ann', 'ann'), { ...data, notes: 'x'.repeat(20001) }))
+})
+it('accepts a website and a small picture as a logo, and nothing else', async () => {
+  const logo = 'data:image/webp;base64,' + 'A'.repeat(39000)
+  await assertSucceeds(setDoc(ref('ann', 'ann'), { ...data, website: 'acme.com', logo }))
+  await assertSucceeds(updateDoc(ref('ann', 'ann'), { logo: 'none' }))
+  await assertSucceeds(updateDoc(ref('ann', 'ann'), { logo: deleteField(), website: deleteField() }))
+  await assertFails(updateDoc(ref('ann', 'ann'), { logo: 'https://example.com/track.png' }))
+  await assertFails(updateDoc(ref('ann', 'ann'), { logo: 'data:image/svg+xml;base64,AAAA' }))
+  await assertFails(updateDoc(ref('ann', 'ann'), { logo: logo + 'A'.repeat(2000) }))
 })
 it('blocks everything outside applications', async () => {
   await assertFails(setDoc(doc(db('ann'), 'other/x'), { a: 1 }))

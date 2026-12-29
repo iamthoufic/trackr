@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fromCsv, guessOrder, readDate, toCsv } from '../src/csv'
+import { companyDomain, domainOf, guessDomain, isUploadedLogo } from '../src/companies'
 import { furthest, moveTo, needsFollowUp, newApplication, normalize, safeUrl } from '../src/model'
 import { bySource, funnel, weekly } from '../src/stats'
 
@@ -57,6 +58,33 @@ describe('csv', () => {
     expect(fromCsv('Company,Date applied\nA,soon').unreadDates).toBe(1)
   })
   it('refuses files with no company or role', () => expect(fromCsv('a,b\n1,2').apps).toEqual([]))
+})
+
+describe('company logos', () => {
+  const at = (company: string, link = '', website = '') => companyDomain({ company, link, website })
+  it('knows common employers, however they are written', () => {
+    expect(at('Infosys Limited')).toBe('infosys.com')
+    expect(at('Zoho Corporation Pvt. Ltd.')).toBe('zoho.com')
+    expect(at('Tata Consultancy Services')).toBe('www.tcs.com')
+  })
+  it('uses the employer link but never a job board', () => {
+    expect(at('Kestrel', 'https://careers.kestrel.io/jobs/4')).toBe('kestrel.io')
+    expect(at('Kestrel', 'https://in.linkedin.com/jobs/view/1')).toBe('')
+    expect(at('Kestrel', 'https://boards.greenhouse.io/kestrel')).toBe('')
+  })
+  it('does not apply a guess', () => {
+    expect(at('Kestrel Health')).toBe('')
+    expect(guessDomain('Kestrel Health')).toBe('kestrelhealth.com')
+  })
+  it('lets a typed website win, and ignores private addresses', () => {
+    expect(at('Google', '', 'acme.co.uk')).toBe('acme.co.uk')
+    for (const bad of ['localhost', '192.168.1.1', 'javascript:alert(1)', 'x', '']) expect(domainOf(bad)).toBe('')
+  })
+  it('only accepts pictures', () => {
+    expect(isUploadedLogo('data:image/png;base64,AAAA')).toBe(true)
+    expect(isUploadedLogo('data:text/html;base64,AAAA')).toBe(false)
+    expect(normalize({ logo: 'https://x.com/a.png' }, '1').logo).toBe('')
+  })
 })
 
 it('only allows web links', () => {

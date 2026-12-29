@@ -2,13 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { User } from 'firebase/auth'
 import { Board } from './components/Board'
 import { Calendar } from './components/Calendar'
+import { LogoContext, shareLogos } from './components/CompanyLogo'
 import { Detail, TypingContext } from './components/Detail'
 import { Insights } from './components/Insights'
 import { Table } from './components/Table'
 import { Icon, Logo, Menu, Monogram } from './components/ui'
 import { APP_NAME } from './config'
 import { fromCsv, toCsv } from './csv'
-import { moveTo, needsFollowUp, newApplication, relativeDay, today, TYPES, type Application, type Status } from './model'
+import { moveTo, needsFollowUp, newApplication, relativeDay, SOURCES, today, TYPES, type Application, type Status } from './model'
 import { isSample, samples } from './samples'
 import { clearLocal, readLocal, type Store, type Sync } from './store'
 
@@ -34,11 +35,20 @@ export function App({ store, user, onSignIn }: { store: Store; user?: User; onSi
   const [localCount, setLocalCount] = useState(() => (user ? readLocal().filter((a) => !isSample(a)).length : 0))
   const [moving, setMoving] = useState(false)
   const [theme, setTheme] = useState(() => document.documentElement.dataset.theme ?? '')
+  const [systemDark, setSystemDark] = useState(() => matchMedia('(prefers-color-scheme: dark)').matches)
+  const [webLogos, setWebLogos] = useState(() => localStorage.getItem('jt.web-logos') !== '0')
   const search = useRef<HTMLInputElement>(null)
   const file = useRef<HTMLInputElement>(null)
 
   useEffect(() => { document.title = APP_NAME }, [])
   useEffect(() => { localStorage.setItem('jt.view', view) }, [view])
+  useEffect(() => { localStorage.setItem('jt.web-logos', webLogos ? '1' : '0') }, [webLogos])
+  useEffect(() => {
+    const q = matchMedia('(prefers-color-scheme: dark)')
+    const change = () => setSystemDark(q.matches)
+    q.addEventListener('change', change)
+    return () => q.removeEventListener('change', change)
+  }, [])
   useEffect(() => {
     if (!toast) return
     const t = setTimeout(() => setToast(null), 7000)
@@ -102,6 +112,14 @@ export function App({ store, user, onSignIn }: { store: Store; user?: User; onSi
       return words.every((w) => text.includes(w))
     })
   }, [apps, query, type, quietOnly])
+  const logos = useMemo(() => ({ web: webLogos, shared: shareLogos(apps) }), [apps, webLogos])
+  // The usual places first, then anything else this person has typed before.
+  const sources = useMemo(() => {
+    const mine = new Map(apps.map((a) => [a.source.trim().toLowerCase(), a.source.trim()]))
+    for (const s of ['', ...SOURCES]) mine.delete(s.toLowerCase())
+    if (current) mine.delete(current.source.trim().toLowerCase())
+    return [...SOURCES, ...[...mine.values()].sort((a, b) => a.localeCompare(b))]
+  }, [apps, current])
   const upcoming = useMemo(() => apps.filter((a) => a.nextOn && a.status !== 'closed').sort((a, b) => a.nextOn.localeCompare(b.nextOn)), [apps])
   const quiet = apps.filter((a) => needsFollowUp(a)).length
   const sampleIds = apps.filter(isSample).map((a) => a.id)
@@ -168,9 +186,10 @@ export function App({ store, user, onSignIn }: { store: Store; user?: User; onSi
     }
   }
 
+  const dark = theme ? theme === 'dark' : systemDark
   const showSync = store.sync && store.state === 'ready'
   return (
-    <>
+    <LogoContext value={logos}>
     <div className="shell" inert={Boolean(current)}>
       <header className="top">
         <div className="brand"><Logo size={38} /><h1>{APP_NAME}</h1>{showSync && <span className="sync" data-sync={sync} role="status">{SYNC[sync!]}</span>}</div>
@@ -183,11 +202,13 @@ export function App({ store, user, onSignIn }: { store: Store; user?: User; onSi
           </select>
           {onSignIn && <button className="button sign-in" onClick={onSignIn}>Sign in</button>}
           <button className="button primary" aria-label="New application" onClick={() => openNew()}><Icon name="plus" /><span>New</span></button>
+          <button className="icon-button theme-toggle" aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'} title={dark ? 'Light theme' : 'Dark theme'} onClick={() => pickTheme(dark ? 'light' : 'dark')}><Icon name={dark ? 'sun' : 'moon'} /></button>
           <Menu label={user ? 'Account and settings' : 'Settings'} icon={user ? <Monogram name={user.email ?? 'You'} /> : <Icon name="more" />}>
             {user ? <p className="menu-note">Signed in as {user.email}</p> : <p className="menu-note">Saved in this browser only</p>}
             <button data-close onClick={() => file.current?.click()}>Import from CSV</button>
             <button data-close onClick={download} disabled={!apps.length}>Export to CSV</button>
             <label className="menu-row" htmlFor="theme">Theme<select id="theme" value={theme} onChange={(e) => pickTheme(e.target.value)}><option value="">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+            <label className="menu-row" htmlFor="web-logos">Find logos online<input id="web-logos" type="checkbox" checked={webLogos} onChange={(e) => setWebLogos(e.target.checked)} /></label>
             <p className="menu-note keys"><kbd>N</kbd> new <kbd>/</kbd> search <kbd>1</kbd>–<kbd>4</kbd> views</p>
             {user && <><hr /><button data-close onClick={signOut}>Sign out</button><button data-close className="danger" onClick={deleteAccount}>Delete account</button></>}
           </Menu>
@@ -224,8 +245,8 @@ export function App({ store, user, onSignIn }: { store: Store; user?: User; onSi
       </main>
 
     </div>
-      {current && <div className="scrim" onPointerDown={(e) => { if (e.target === e.currentTarget) close() }}><TypingContext value={setTyping}><Detail key={current.id} app={current} isNew={isNew} saveStatus={showSync ? SYNC[sync!] : 'Changes save as you type'} onPatch={(p) => patch(current.id, p)} onMove={(s) => move(current.id, s)} onDelete={() => remove(current)} onClose={close} /></TypingContext></div>}
+      {current && <div className="scrim" onPointerDown={(e) => { if (e.target === e.currentTarget) close() }}><TypingContext value={setTyping}><Detail key={current.id} app={current} isNew={isNew} sources={sources} saveStatus={showSync ? SYNC[sync!] : 'Changes save as you type'} onPatch={(p) => patch(current.id, p)} onMove={(s) => move(current.id, s)} onDelete={() => remove(current)} onClose={close} /></TypingContext></div>}
       <div className="toast-area" role="status">{toast && <div className="toast">{toast.text}{toast.action && <button onClick={() => { toast.action!.run(); setToast(null) }}>{toast.action.label}</button>}</div>}</div>
-    </>
+    </LogoContext>
   )
 }

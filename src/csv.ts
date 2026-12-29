@@ -8,7 +8,7 @@ const COLUMNS: [string, (a: Application) => string][] = [
   ['Status', (a) => stageLabel(a.status)], ['Outcome', (a) => outcomeLabel(a.outcome)],
   ['Applied on', (a) => a.appliedOn], ['Next date', (a) => a.nextOn], ['Next step', (a) => a.nextLabel],
   ['Location', (a) => a.location], ['Salary', (a) => a.salary], ['Source', (a) => a.source],
-  ['Contact', (a) => a.contact], ['Resume', (a) => a.resume], ['Link', (a) => a.link], ['Notes', (a) => a.notes],
+  ['Contact', (a) => a.contact], ['Resume', (a) => a.resume], ['Link', (a) => a.link], ['Company website', (a) => a.website], ['Notes', (a) => a.notes],
 ]
 
 const cell = (v: string) => {
@@ -52,6 +52,7 @@ const HEADERS: [keyof Application, RegExp][] = [
   ['appliedOn', /^(applied( on)?|date( applied)?|application date|applied date)$/],
   ['outcome', /^outcome/],
   ['status', /(status|stage)/],
+  ['website', /^(company|employer) (website|site|url|domain)/],
   ['company', /(company|employer|organi[sz]ation)/],
   ['link', /(link|url|website)/],
   ['type', /type/],

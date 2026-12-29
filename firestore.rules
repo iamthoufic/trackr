@@ -16,7 +16,10 @@ service cloud.firestore {
       function valid(d) {
         return d.keys().hasOnly(['company', 'role', 'type', 'status', 'outcome', 'appliedOn', 'nextOn',
             'nextLabel', 'link', 'location', 'salary', 'source', 'contact', 'resume', 'notes',
-            'history', 'order', 'createdAt', 'updatedAt'])
+            'history', 'order', 'createdAt', 'updatedAt', 'website', 'logo'])
+          && d.get('website', '') is string && d.get('website', '').size() <= 200
+          && d.get('logo', 'none') is string && d.get('logo', 'none').size() <= 40000
+          && (d.get('logo', 'none') == 'none' || d.logo.matches('data:image/(png|webp|jpeg);base64,[A-Za-z0-9+/=]+'))
           && text(d, 'company', 200) && text(d, 'role', 200)
           && d.type in ['internship', 'full-time', 'part-time', 'contract']
           && d.status in ['saved', 'applied', 'assessment', 'interview', 'offer', 'closed']

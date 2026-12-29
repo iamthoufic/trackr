@@ -18,6 +18,7 @@ Keep track of every job and internship you apply to, on one board.
 - **Follow-ups:** upcoming steps stay at the top, and applications with no reply for two weeks are flagged.
 - **CSV import and export:** bring in an existing spreadsheet. Common column names and date formats are recognised.
 - **Your choice of storage:** use it in the browser with no setup, or connect Firebase for accounts and sync.
+- **Company logos:** found from the company's website, or upload your own.
 - Search, type filter, light and dark themes, keyboard shortcuts and a phone layout.
 
 | Table | Calendar |
@@ -59,7 +60,9 @@ The four values are visible in the browser by design. [`firestore.rules`](firest
 ## Privacy
 
 - Signed in: the database only lets you read or change your own applications. Tests check this on every change.
-- Without an account: nothing you add leaves your browser.
+- Without an account: your applications stay in your browser.
+- To find a logo, the browser asks Google's icon service for the company's web address, such as `acme.com`. Nothing else about the application is sent. Turn this off with **Find logos online** in the menu.
+- People stay signed in until they've been away for 30 days. Unticking **Keep me signed in** signs them out when the tab closes, for shared computers.
 - **Delete account** in the menu removes your applications and your account.
 - Whoever runs a copy of this site can see its stored data in their Firebase console, as with any hosted app.
 
