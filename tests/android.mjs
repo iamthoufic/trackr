@@ -127,6 +127,10 @@ try {
   failed++
   console.log('STOPPED', e.message)
   try { shot('stopped'); console.log(sh('dumpsys activity activities | grep -i resumedActivity')) } catch {}
+  try {
+    console.log('--- crashes\n' + sh('logcat -d -b crash | tail -60'))
+    console.log('--- events\n' + sh(`logcat -d | grep -iE "${APP}|ActivityTaskManager: (START|Displayed|Force)|am_crash|TWA|CustomTab|has died|Killing|chrome.*(fatal|exception)" | tail -60`))
+  } catch (x) { console.log('no log:', x.message) }
 } finally {
   await browser?.disconnect().catch(() => {})
 }
