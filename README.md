@@ -78,7 +78,7 @@ For accounts, also add the four `VITE_FIREBASE_*` values to your host's environm
 
 `android/` holds a small app that shows the site full screen through the phone's browser (a [Trusted Web Activity](https://developer.chrome.com/docs/android/trusted-web-activity)). It targets Android 17 and installs on Android 8 and newer. Website updates reach it without a new release.
 
-Open `android/` in Android Studio to build it. [`android.yml`](.github/workflows/android.yml) also builds it on GitHub and tests it on an Android 17 emulator.
+Download it from [Releases](https://github.com/iamthoufic/trackr/releases/latest), or open `android/` in Android Studio to build it. [`android.yml`](.github/workflows/android.yml) also builds it on GitHub and tests it on an Android 17 emulator.
 
 To point it at your own copy of the site, change the address in `android/app/build.gradle.kts` and `res/values/strings.xml`, the `applicationId`, and the app name and key fingerprint in `public/.well-known/assetlinks.json`. If the fingerprint doesn't match the key that signed the app, it still works but shows an address bar.
 
