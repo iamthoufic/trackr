@@ -57,6 +57,11 @@ try {
   console.log('Android', sh('getprop ro.build.version.release'), '(API', sh('getprop ro.build.version.sdk') + ')', '| Chrome', chrome)
   // Each Chrome needs a test driver from its own time.
   puppeteer = (await import(chrome < 90 ? 'pptr3' : chrome < 120 ? 'pptr19' : 'puppeteer-core')).default
+  // GitHub's machines have no graphics card, so draw fewer pixels and let the phone finish starting up.
+  sh('wm size 540x1200; wm density 210; svc nfc disable')
+  await until(() => parseFloat(sh('cat /proc/loadavg')) < 4, 90000)
+  console.log('load', sh('cat /proc/loadavg'))
+  calm()
   // Skip the browser's own welcome pages, which a real phone has already been through.
   sh(`echo "chrome --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line; chmod 644 /data/local/tmp/chrome-command-line; am set-debug-app --persistent com.android.chrome`)
   adb('install', '-r', process.argv[2])
@@ -130,7 +135,9 @@ try {
   await shot('5-theme')
   check('fits the screen', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
 
-  await wait(4000) // let the browser write to storage
+  // Leave by the home button, then have the phone close everything, as happens when memory runs low.
+  sh('input keyevent 3')
+  await wait(5000)
   await stop()
   sh('svc wifi disable; svc data disable; cmd connectivity airplane-mode enable')
   await wait(3000)
@@ -152,7 +159,8 @@ try {
   try { await shot('stopped'); console.log(sh('dumpsys activity activities | grep -i resumedActivity')) } catch {}
   try {
     console.log('--- crashes\n' + sh('logcat -d -b crash | tail -60'))
-    console.log('--- events\n' + sh(`logcat -d | grep -iE "${APP}|ActivityTaskManager: (START|Displayed|Force)|am_crash|ANR in|am_anr|am_kill|Force finishing|finishing activity|TWA|CustomTab|has died|Killing|chrome.*(fatal|exception)" | grep -vE 'sandboxed_process|WifiLast|AiAi|adbd|OomAdj' | tail -60`))
+    console.log('--- why screens closed\n' + sh(`logcat -d -b events | grep -E "wm_finish_activity|wm_destroy_activity|am_anr|am_kill|am_proc_died" | grep -E "chrome|${APP}" | tail -25`))
+    console.log('--- events\n' + sh(`logcat -d | grep -iE "${APP}|ActivityTaskManager: (START|Displayed|Force)|am_crash|ANR in|am_anr|am_kill|Force finishing|finishing activity|TWA|CustomTab|has died|Killing|chrome.*(fatal|exception)" | grep -vE 'sandboxed_process|nfc|WifiLast|AiAi|adbd|OomAdj' | tail -60`))
   } catch (x) { console.log('no log:', x.message) }
 } finally {
   await Promise.resolve(browser?.disconnect()).catch(() => {})
