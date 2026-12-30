@@ -76,7 +76,7 @@ For accounts, also add the four `VITE_FIREBASE_*` values to your host's environm
 
 ## Android app
 
-`android/` holds a small app that shows the site full screen through the phone's browser (a [Trusted Web Activity](https://developer.chrome.com/docs/android/trusted-web-activity)). It targets Android 17 and installs on Android 8 and newer. Website updates reach it without a new release.
+`android/` holds a small app that shows the site full screen through the phone's browser (a [Trusted Web Activity](https://developer.chrome.com/docs/android/trusted-web-activity)). It targets Android 17 and installs on Android 8 and newer, with an up-to-date browser such as Chrome. Website updates reach it without a new release.
 
 Download it from [Releases](https://github.com/iamthoufic/trackr/releases/latest), or open `android/` in Android Studio to build it. [`android.yml`](.github/workflows/android.yml) also builds it on GitHub and tests it on an Android 17 emulator.
 

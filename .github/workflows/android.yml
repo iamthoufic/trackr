@@ -65,7 +65,7 @@ jobs:
           keytool -genkeypair -keystore test.p12 -storetype PKCS12 -alias test -keyalg RSA -validity 2 -dname CN=Test -storepass throwaway
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$tools/apksigner" sign --ks test.p12 --ks-pass pass:throwaway --out app.apk android/app/build/outputs/apk/release/app-release-unsigned.apk
-      - run: npm install --no-save --no-package-lock --ignore-scripts --prefix /tmp/tools puppeteer-core && ln -s /tmp/tools/node_modules node_modules
+      - run: npm install --no-save --no-package-lock --ignore-scripts --prefix /tmp/tools puppeteer-core pptr19@npm:puppeteer-core@19.11.1 pptr3@npm:puppeteer-core@3.3.0 && ln -s /tmp/tools/node_modules node_modules
       - name: Make room for the emulator
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift /opt/hostedtoolcache/CodeQL "$ANDROID_HOME/ndk"

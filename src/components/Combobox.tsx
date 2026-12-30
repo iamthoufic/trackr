@@ -19,7 +19,7 @@ export function Combobox({ id, value, options, placeholder, maxLength, onType, o
   useEffect(() => {
     const el = list.current
     if (!open || !el || !box.current) return
-    el.showPopover()
+    el.showPopover?.() // browsers without it still show the list, just inside the form
     const place = () => {
       const r = box.current!.getBoundingClientRect()
       const below = innerHeight - r.bottom - 12

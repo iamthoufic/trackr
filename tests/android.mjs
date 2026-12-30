@@ -1,7 +1,6 @@
 // Installs the app on a running emulator and uses it like a person would. Run by .github/workflows/android.yml.
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
-import puppeteer from 'puppeteer-core'
 
 const APP = 'io.github.iamthoufic.trackr'
 const SITE = 'https://trackr-board.vercel.app'
@@ -20,17 +19,17 @@ async function until(fn, ms = 20000) {
   return null
 }
 
-let browser
+let browser, puppeteer, why = ''
 async function open() {
   sh(`am start -W -n ${APP}/com.google.androidbrowserhelper.trusted.LauncherActivity`)
   const page = await until(async () => {
     adb('forward', 'tcp:9222', 'localabstract:chrome_devtools_remote')
-    browser = await puppeteer.connect({ browserURL: 'http://127.0.0.1:9222', defaultViewport: null })
+    browser = await puppeteer.connect({ browserURL: 'http://127.0.0.1:9222', defaultViewport: null }).catch((e) => { why = e.message; throw e })
     const p = (await browser.pages()).find((x) => x.url().startsWith(SITE))
     if (!p) await browser.disconnect()
     return p
   }, 60000)
-  if (!page) throw new Error('Trackr did not open in the browser')
+  if (!page) throw new Error('Trackr did not open in the browser. ' + why)
   return page
 }
 async function stop() {
@@ -46,8 +45,14 @@ const click = (page, text) => page.evaluate((t) => {
 const has = (page, selector) => page.evaluate((s) => Boolean(document.querySelector(s)), selector)
 
 try {
-  adb('root'); adb('wait-for-device'); await wait(2000)
-  console.log('Android', sh('getprop ro.build.version.release'), '(API', sh('getprop ro.build.version.sdk') + ')', '| Chrome', sh("dumpsys package com.android.chrome | grep -m1 versionName"))
+  if (!await until(() => { adb('wait-for-device'); return /restarting|already/.test(adb('root').toString()) }, 60000)) throw new Error('The emulator would not respond')
+  await wait(3000)
+  adb('wait-for-device')
+  const chrome = parseInt(sh('dumpsys package com.android.chrome | grep -m1 versionName').split('=')[1])
+  console.log('Android', sh('getprop ro.build.version.release'), '(API', sh('getprop ro.build.version.sdk') + ')', '| Chrome', chrome)
+  // Each Chrome needs a test driver from its own time.
+  puppeteer = (await import(chrome < 90 ? 'pptr3' : chrome < 120 ? 'pptr19' : 'puppeteer-core')).default
+  sh('settings put global hide_error_dialogs 1') // slow emulators complain about their own home screen
   // Skip the browser's own welcome pages, which a real phone has already been through.
   sh(`echo "chrome --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line; chmod 644 /data/local/tmp/chrome-command-line; am set-debug-app --persistent com.android.chrome`)
   adb('install', '-r', process.argv[2])
@@ -63,6 +68,13 @@ try {
   }
 
   let page = await open()
+  if (chrome < 90) {
+    await wait(8000)
+    await shot('1-old-browser')
+    check('an outdated browser is told to update', await page.evaluate(() => document.body.innerText.includes('update Chrome')))
+    check('no crash', !sh('logcat -d -b crash').includes(APP))
+    throw Object.assign(new Error(), { done: true })
+  }
   await until(() => has(page, '#email, .theme-toggle'), 40000)
   await wait(3000)
   await shot('1-sign-in')
@@ -129,6 +141,7 @@ try {
   check('back on the board leaves the app', !sh('dumpsys activity activities | grep -m1 -i resumedActivity').includes('CustomTab') || !/Trackr/.test(screen()))
   check('no crash', !sh(`logcat -d -b crash`).includes(APP), sh('logcat -d -b crash | tail -20'))
 } catch (e) {
+  if (e.done) { console.log(failed ? `${failed} failed` : 'All passed'); process.exit(failed ? 1 : 0) }
   failed++
   console.log('STOPPED', e.message)
   try { await shot('stopped'); console.log(sh('dumpsys activity activities | grep -i resumedActivity')) } catch {}
