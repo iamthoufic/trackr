@@ -52,7 +52,12 @@ try {
   sh(`echo "chrome --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line; chmod 644 /data/local/tmp/chrome-command-line; am set-debug-app --persistent com.android.chrome`)
   adb('install', '-r', process.argv[2])
   check('installs', sh(`pm list packages ${APP}`).includes(APP))
-  if (process.env.SIGNED) {
+  const info = sh(`dumpsys package ${APP}`)
+  check('is a release build, not a debug one', !/flags=\[[^\]]*DEBUGGABLE/.test(info))
+  const asks = [...(info.match(/requested permissions:\n((?: {6}\S+.*\n)+)/)?.[1] ?? '').matchAll(/(\S*permission\S*?)(?::|\s)/g)].map((m) => m[1])
+  check('asks only for internet access', asks.length > 0 && asks.every((p) => p === 'android.permission.INTERNET' || p.startsWith(APP)), asks.join() || 'could not read permissions')
+  const api = Number(sh('getprop ro.build.version.sdk'))
+  if (process.env.SIGNED && api >= 31) { // older versions can't report this
     sh(`pm verify-app-links --re-verify ${APP}`)
     check('Android trusts it with the site address', await until(() => /trackr-board\.vercel\.app: verified/.test(sh(`pm get-app-links ${APP}`)), 60000), sh(`pm get-app-links ${APP}`))
   }
