@@ -9,7 +9,12 @@ const adb = (...args) => execFileSync('adb', args, { maxBuffer: 5e7 })
 const sh = (cmd) => adb('shell', cmd).toString().trim()
 const back = () => sh('input keyevent 4')
 mkdirSync('shots', { recursive: true })
-const shot = async (name) => { await wait(3000); writeFileSync(`shots/${name}.png`, adb('exec-out', 'screencap', '-p')) } // the emulator paints slowly
+/** Slow emulators complain that their own home screen isn't responding. Tap Wait, as a person would. */
+function calm() {
+  const at = screen().match(/aerr_wait"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/)
+  if (at) sh(`input tap ${(+at[1] + +at[3]) / 2 | 0} ${(+at[2] + +at[4]) / 2 | 0}`)
+}
+const shot = async (name) => { await wait(3000); calm(); writeFileSync(`shots/${name}.png`, adb('exec-out', 'screencap', '-p')) } // the emulator paints slowly
 const screen = () => { try { return sh('uiautomator dump /sdcard/ui.xml >/dev/null && cat /sdcard/ui.xml') } catch { return '' } }
 
 let failed = 0
@@ -33,7 +38,7 @@ async function open() {
   return page
 }
 async function stop() {
-  await browser?.disconnect().catch(() => {})
+  await Promise.resolve(browser?.disconnect()).catch(() => {})
   sh('am force-stop com.android.chrome')
   sh(`am force-stop ${APP}`)
 }
@@ -52,7 +57,6 @@ try {
   console.log('Android', sh('getprop ro.build.version.release'), '(API', sh('getprop ro.build.version.sdk') + ')', '| Chrome', chrome)
   // Each Chrome needs a test driver from its own time.
   puppeteer = (await import(chrome < 90 ? 'pptr3' : chrome < 120 ? 'pptr19' : 'puppeteer-core')).default
-  sh('settings put global hide_error_dialogs 1') // slow emulators complain about their own home screen
   // Skip the browser's own welcome pages, which a real phone has already been through.
   sh(`echo "chrome --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line; chmod 644 /data/local/tmp/chrome-command-line; am set-debug-app --persistent com.android.chrome`)
   adb('install', '-r', process.argv[2])
@@ -114,8 +118,9 @@ try {
   check('source list opens', await until(() => has(page, '.options li')))
   await shot('4-form')
   await page.evaluate(() => document.activeElement.blur())
+  await until(() => !/mInputShown=true/.test(sh('dumpsys input_method')), 15000) // otherwise the press would only hide the keyboard
   await wait(1500)
-  if (/mInputShown=true/.test(sh('dumpsys input_method'))) { back(); await wait(800) } // the first press only hides the keyboard
+  calm()
   back()
   check('back closes the form', await until(async () => !(await has(page, '.detail'))))
   await wait(800)
@@ -147,10 +152,10 @@ try {
   try { await shot('stopped'); console.log(sh('dumpsys activity activities | grep -i resumedActivity')) } catch {}
   try {
     console.log('--- crashes\n' + sh('logcat -d -b crash | tail -60'))
-    console.log('--- events\n' + sh(`logcat -d | grep -iE "${APP}|ActivityTaskManager: (START|Displayed|Force)|am_crash|TWA|CustomTab|has died|Killing|chrome.*(fatal|exception)" | tail -60`))
+    console.log('--- events\n' + sh(`logcat -d | grep -iE "${APP}|ActivityTaskManager: (START|Displayed|Force)|am_crash|ANR in|am_anr|am_kill|Force finishing|finishing activity|TWA|CustomTab|has died|Killing|chrome.*(fatal|exception)" | grep -vE 'sandboxed_process|WifiLast|AiAi|adbd|OomAdj' | tail -60`))
   } catch (x) { console.log('no log:', x.message) }
 } finally {
-  await browser?.disconnect().catch(() => {})
+  await Promise.resolve(browser?.disconnect()).catch(() => {})
 }
 console.log(failed ? `${failed} failed` : 'All passed')
 process.exit(failed ? 1 : 0)

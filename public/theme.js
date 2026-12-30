@@ -8,7 +8,7 @@ try {
 function paintBar() {
   var picked = document.documentElement.dataset.theme
   document.querySelectorAll('meta[name=theme-color]').forEach(function (m) {
-    m.content = (picked || (m.media.includes('dark') ? 'dark' : 'light')) === 'dark' ? '#191919' : '#ffffff'
+    m.content = (picked || (/dark/.test(m.getAttribute('media')) ? 'dark' : 'light')) === 'dark' ? '#191919' : '#ffffff'
   })
 }
 paintBar()
